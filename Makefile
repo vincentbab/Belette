@@ -34,7 +34,7 @@ else
 	FixPath = $1
 endif
 
-SRCS := $(wildcard $(SRC_DIR)/*.cpp)
+SRCS := $(wildcard $(SRC_DIR)/*.cpp) $(SRC_DIR)/pyrrhic/tbprobe.cpp
 
 NET_NAME := $(strip $(file < network.txt))
 NET_URL := https://github.com/vincentbab/Belette-NN/releases/download/$(NET_NAME)/$(NET_NAME).bin

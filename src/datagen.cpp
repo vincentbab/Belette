@@ -6,6 +6,7 @@
 #include "datagen.h"
 #include "engine.h"
 #include "tt.h"
+#include "pyrrhic/tbprobe.h"
 #include "uci.h"
 #include "utils.h"
 
@@ -199,11 +200,36 @@ struct SelfgenStats {
     size_t results[3] = {0};
 };
 
+// Same conditions as fastchess: probe only after a zeroing move and without castling rights
+static bool probeSyzygy(const Position &pos, int maxPieces, int &result) {
+    const int pieces = popcount(pos.getPiecesBB());
+
+    if (pieces > TB_LARGEST || (maxPieces > 0 && pieces > maxPieces)
+        || pos.getFiftyMoveRule() != 0 || pos.getCastlingRights() != NO_CASTLING)
+        return false;
+
+    const unsigned wdl = tb_probe_wdl(
+        pos.getPiecesBB(WHITE), pos.getPiecesBB(BLACK),
+        pos.getPiecesTypeBB(KING), pos.getPiecesTypeBB(QUEEN), pos.getPiecesTypeBB(ROOK),
+        pos.getPiecesTypeBB(BISHOP), pos.getPiecesTypeBB(KNIGHT), pos.getPiecesTypeBB(PAWN),
+        pos.getEpSquare() == SQ_NONE ? 0 : unsigned(pos.getEpSquare()), pos.getSideToMove() == WHITE);
+
+    if (wdl == TB_RESULT_FAILED)
+        return false;
+
+    // Cursed wins and blessed losses are draws under the fifty-move rule
+    const int stmResult = wdl == TB_WIN ? 1 : wdl == TB_LOSS ? -1 : 0;
+    result = pos.getSideToMove() == WHITE ? stmResult : -stmResult;
+
+    return true;
+}
+
 // Result from white point of view: 1 win, 0 draw, -1 loss
 static int playGame(SelfgenPlayers &players, const SelfgenParams &params, BinpackWriter &writer, size_t &positions) {
     Position &pos = players.position(WHITE);
     int resignCount[NB_SIDE] = {0};
     int drawCount = 0;
+    Score lastScore = SCORE_DRAW;
     int result = 0;
 
     writer.beginGame();
@@ -221,6 +247,18 @@ static int playGame(SelfgenPlayers &players, const SelfgenParams &params, Binpac
         }
 
         if (pos.isFiftyMoveDraw() || pos.isRepetitionDraw(0) || pos.isMaterialDraw())
+            break;
+
+        // Adjudications, in the same order and with the same rules as fastchess
+        if (probeSyzygy(pos, params.syzygyPieces, result))
+            break;
+
+        if (params.resignMoves > 0 && std::max(resignCount[WHITE], resignCount[BLACK]) >= params.resignMoves && lastScore < 0) {
+            result = stm == WHITE ? 1 : -1;
+            break;
+        }
+
+        if (params.drawMoves > 0 && pos.getFullMoves() - 1 >= params.drawMoveNumber && drawCount >= 2 * params.drawMoves)
             break;
 
         DatagenEngine &engine = players.use(stm);
@@ -243,19 +281,13 @@ static int playGame(SelfgenPlayers &players, const SelfgenParams &params, Binpac
                 p.setFromFEN(p.fen());
         }
 
-        if (params.resignMoves > 0) {
-            resignCount[stm] = score <= -params.resignScore ? resignCount[stm] + 1 : 0;
-            if (resignCount[stm] >= params.resignMoves) {
-                result = stm == WHITE ? -1 : 1;
-                break;
-            }
-        }
+        const bool mateScore = std::abs(score) >= SCORE_MATE_MAX_PLY;
 
-        if (params.drawMoves > 0) {
-            drawCount = pos.getFiftyMoveRule() == 0 ? 0 : std::abs(score) <= params.drawScore ? drawCount + 1 : 0;
-            if (pos.getFullMoves() >= params.drawMoveNumber && drawCount >= 2 * params.drawMoves)
-                break;
-        }
+        if (pos.getFiftyMoveRule() == 0)
+            drawCount = 0;
+        drawCount = !mateScore && std::abs(score) <= params.drawScore ? drawCount + 1 : 0;
+        resignCount[stm] = (mateScore ? score < 0 : score <= -params.resignScore) ? resignCount[stm] + 1 : 0;
+        lastScore = score;
     }
 
     writer.endGame(result);
@@ -273,6 +305,13 @@ void selfgen(const SelfgenParams &params) {
     const TimeMs start = now();
 
     console << "info string selfgen seed " << seed << " output " << params.output << std::endl;
+
+    if (!params.syzygy.empty()) {
+        if (!tb_init(params.syzygy.c_str()) || TB_LARGEST == 0)
+            console << "info string selfgen unable to load syzygy tablebases from " << params.syzygy << std::endl;
+        else
+            console << "info string selfgen syzygy " << TB_LARGEST << " pieces" << std::endl;
+    }
 
     while (params.games == 0 || stats.games < params.games) {
         if (!generateOpening(players.use(WHITE), rng, book, params.opening))
@@ -296,6 +335,8 @@ void selfgen(const SelfgenParams &params) {
                     << " positions/s " << size_t(stats.positions / elapsed) << std::endl;
         }
     }
+
+    tb_free();
 }
 
 } /* namespace Belette */

@@ -502,6 +502,8 @@ bool Uci::cmdSelfgen(std::istringstream& is) {
         else if (token == "drawMoveNumber") is >> params.drawMoveNumber;
         else if (token == "drawMoves") is >> params.drawMoves;
         else if (token == "drawScore") is >> params.drawScore;
+        else if (token == "syzygy") is >> params.syzygy;
+        else if (token == "syzygyPieces") is >> params.syzygyPieces;
         else if (token == "flush") is >> params.flushGames;
     }
 
