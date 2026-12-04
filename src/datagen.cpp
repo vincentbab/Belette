@@ -201,11 +201,11 @@ struct SelfgenStats {
 };
 
 // Same conditions as fastchess: probe only after a zeroing move and without castling rights
-static bool probeSyzygy(const Position &pos, int maxPieces, int &result) {
+static bool probeSyzygy(const Position &pos, int maxPieces, bool anyFifty, int &result) {
     const int pieces = popcount(pos.getPiecesBB());
 
     if (pieces > TB_LARGEST || (maxPieces > 0 && pieces > maxPieces)
-        || pos.getFiftyMoveRule() != 0 || pos.getCastlingRights() != NO_CASTLING)
+        || (!anyFifty && pos.getFiftyMoveRule() != 0) || pos.getCastlingRights() != NO_CASTLING)
         return false;
 
     const unsigned wdl = tb_probe_wdl(
@@ -231,6 +231,8 @@ static int playGame(SelfgenPlayers &players, const SelfgenParams &params, Binpac
     int drawCount = 0;
     Score lastScore = SCORE_DRAW;
     int result = 0;
+    int tbResult = 0;
+    int tbPlies = -1;
 
     writer.beginGame();
 
@@ -250,8 +252,23 @@ static int playGame(SelfgenPlayers &players, const SelfgenParams &params, Binpac
             break;
 
         // Adjudications, in the same order and with the same rules as fastchess
-        if (probeSyzygy(pos, params.syzygyPieces, result))
-            break;
+        if (params.syzygyPlies <= 0) {
+            if (probeSyzygy(pos, params.syzygyPieces, false, result))
+                break;
+        } else {
+            // Syzygy continuation: the game goes on and every position keeps the tablebase result
+            int wdl;
+            const bool probed = probeSyzygy(pos, params.syzygyPieces, true, wdl);
+
+            if (tbPlies >= 0 && (!probed || wdl != tbResult || tbPlies >= params.syzygyPlies))
+                break;
+
+            if (probed && tbPlies < 0)
+                tbResult = wdl;
+
+            if (probed)
+                tbPlies++;
+        }
 
         if (params.resignMoves > 0 && std::max(resignCount[WHITE], resignCount[BLACK]) >= params.resignMoves && lastScore < 0) {
             result = stm == WHITE ? 1 : -1;
@@ -289,6 +306,9 @@ static int playGame(SelfgenPlayers &players, const SelfgenParams &params, Binpac
         resignCount[stm] = (mateScore ? score < 0 : score <= -params.resignScore) ? resignCount[stm] + 1 : 0;
         lastScore = score;
     }
+
+    if (tbPlies >= 0)
+        result = tbResult;
 
     writer.endGame(result);
 

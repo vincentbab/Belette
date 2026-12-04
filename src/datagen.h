@@ -30,6 +30,7 @@ struct SelfgenParams {
     int drawScore = 0;
     std::string syzygy;
     int syzygyPieces = 0;
+    int syzygyPlies = 0;
     int flushGames = 64;
 };
 
