@@ -31,6 +31,7 @@ struct SelfgenParams {
     std::string syzygy;
     int syzygyPieces = 0;
     int syzygyPlies = 0;
+    bool sequentialBook = false;
     int flushGames = 64;
 };
 

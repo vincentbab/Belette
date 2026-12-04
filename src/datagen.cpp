@@ -333,8 +333,17 @@ void selfgen(const SelfgenParams &params) {
             console << "info string selfgen syzygy " << TB_LARGEST << " pieces" << std::endl;
     }
 
+    size_t bookIndex = 0;
+
     while (params.games == 0 || stats.games < params.games) {
-        if (!generateOpening(players.use(WHITE), rng, book, params.opening))
+        if (params.sequentialBook) {
+            if (bookIndex >= book.size())
+                break;
+
+            Position &pos = players.use(WHITE).position();
+            if (!pos.setFromFEN(book[bookIndex++]) || !pos.hasLegalMoves())
+                continue;
+        } else if (!generateOpening(players.use(WHITE), rng, book, params.opening))
             continue;
 
         players.newGame();
@@ -344,7 +353,8 @@ void selfgen(const SelfgenParams &params) {
         stats.games++;
         stats.results[1 - result]++;
 
-        if (stats.games % std::max(1, params.flushGames) == 0 || stats.games == params.games) {
+        if (stats.games % std::max(1, params.flushGames) == 0 || stats.games == params.games
+            || (params.sequentialBook && bookIndex >= book.size())) {
             writer.flush();
 
             const double elapsed = std::max<TimeMs>(1, now() - start) / 1000.0;
