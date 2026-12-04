@@ -25,7 +25,7 @@ constexpr int HIDDEN_SIZE = 768;
 
 constexpr int QA = 255;
 constexpr int QB = 64;
-constexpr int EVAL_SCALE = 400;
+constexpr int EVAL_SCALE = 365;
 
 #if defined(USE_AVX512)
 using Vec = __m512i;
