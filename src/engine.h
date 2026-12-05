@@ -81,7 +81,7 @@ struct SearchData {
     template<Side Me, bool Frc>
     inline void doMove(Move m) {
         position.doMove<Me, Frc>(m);
-        accumulators.push(position.dirtyPiece());
+        accumulators.push(position.dirtyPiece(), position, position.getKingSquare(WHITE), position.getKingSquare(BLACK));
     }
 
     template<Side Me, bool Frc>

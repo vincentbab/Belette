@@ -85,10 +85,14 @@ constexpr int outputBucket(int pieceCount) {
 
 void init();
 
-constexpr int featureIndex(Side perspective, Piece p, Square sq) {
+constexpr bool kingMirror(Square ksq) {
+    return fileOf(ksq) >= FILE_E;
+}
+
+constexpr int featureIndex(Side perspective, Piece p, Square sq, bool mirror) {
     return (side(p) != perspective) * 384
          + (pieceType(p) - 1) * 64
-         + (perspective == WHITE ? int(sq) : int(sq) ^ 56);
+         + ((perspective == WHITE ? int(sq) : int(sq) ^ 56) ^ (mirror ? 7 : 0));
 }
 
 struct Feature {
@@ -105,12 +109,13 @@ struct DirtyPiece {
     inline void set(Feature a1, Feature a2, Feature s1, Feature s2) { nAdd = 2; nSub = 2; add[0] = a1; add[1] = a2; sub[0] = s1; sub[1] = s2; }
 };
 
-inline const int16_t *featureWeights(Side perspective, Feature f) {
-    return &network.ftWeights[featureIndex(perspective, f.p, f.sq) * HIDDEN_SIZE];
+inline const int16_t *featureWeights(Side perspective, Feature f, bool mirror) {
+    return &network.ftWeights[featureIndex(perspective, f.p, f.sq, mirror) * HIDDEN_SIZE];
 }
 
 struct Accumulator {
     alignas(64) int16_t values[NB_SIDE][HIDDEN_SIZE];
+    bool mirror[NB_SIDE];
 
     inline void reset() {
         for (Side s : {WHITE, BLACK})
@@ -120,7 +125,7 @@ struct Accumulator {
 
     inline void add(Piece p, Square sq) {
         for (Side s : {WHITE, BLACK}) {
-            const int16_t *w = featureWeights(s, {p, sq});
+            const int16_t *w = featureWeights(s, {p, sq}, mirror[s]);
             for (int i = 0; i < HIDDEN_SIZE; i++)
                 values[s][i] += w[i];
         }
@@ -129,9 +134,10 @@ struct Accumulator {
     template<int NA, int NS>
     inline void updateFrom(const Accumulator &src, const DirtyPiece &dp) {
         for (Side s : {WHITE, BLACK}) {
+            mirror[s] = src.mirror[s];
             const int16_t *wa[NA], *ws[NS];
-            for (int k = 0; k < NA; k++) wa[k] = featureWeights(s, dp.add[k]);
-            for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k]);
+            for (int k = 0; k < NA; k++) wa[k] = featureWeights(s, dp.add[k], mirror[s]);
+            for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k], mirror[s]);
 
 #if defined(USE_SIMD)
             for (int i = 0; i < HIDDEN_SIZE; i += VEC_SIZE) {
@@ -172,8 +178,25 @@ int evaluateUpdate(Accumulator &dst, const Accumulator &src, const DirtyPiece &d
 
 class AccumulatorStack {
 public:
-    inline void reset(const Position &pos) { idx = 0; accs[0] = computeAccumulator(pos); computed[0] = true; }
-    inline void push(const DirtyPiece &dp) { assert(idx < MAX_PLY); idx++; dirty[idx] = dp; computed[idx] = false; }
+    inline void reset(const Position &pos) {
+        idx = 0;
+        accs[0] = computeAccumulator(pos);
+        computed[0] = true;
+        for (Side s : {WHITE, BLACK}) mirrored[0][s] = accs[0].mirror[s];
+    }
+
+    inline void push(const DirtyPiece &dp, const Position &pos, Square wksq, Square bksq) {
+        assert(idx < MAX_PLY);
+        idx++;
+        dirty[idx] = dp;
+        mirrored[idx][WHITE] = kingMirror(wksq);
+        mirrored[idx][BLACK] = kingMirror(bksq);
+        computed[idx] = false;
+        if (mirrored[idx][WHITE] != mirrored[idx - 1][WHITE] || mirrored[idx][BLACK] != mirrored[idx - 1][BLACK]) {
+            accs[idx] = computeAccumulator(pos);
+            computed[idx] = true;
+        }
+    }
     inline void pop() { assert(idx > 0); idx--; }
 
     inline const Accumulator &current() {
@@ -210,6 +233,7 @@ private:
     Accumulator accs[MAX_PLY + 1];
     DirtyPiece dirty[MAX_PLY + 1];
     bool computed[MAX_PLY + 1];
+    bool mirrored[MAX_PLY + 1][NB_SIDE];
     int idx = 0;
 };
 

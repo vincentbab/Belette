@@ -34,6 +34,8 @@ void init() {
 Accumulator computeAccumulator(const Position &pos) {
     Accumulator acc;
     acc.reset();
+    acc.mirror[WHITE] = kingMirror(pos.getKingSquare(WHITE));
+    acc.mirror[BLACK] = kingMirror(pos.getKingSquare(BLACK));
     Bitboard occupied = pos.getPiecesBB();
 
     bitscan_loop(occupied) {
@@ -107,8 +109,9 @@ static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, co
 
     for (Side s : {stm, ~stm}) {
         const int16_t *wa[NA], *ws[NS];
-        for (int k = 0; k < NA; k++) wa[k] = featureWeights(s, dp.add[k]);
-        for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k]);
+        dst.mirror[s] = src.mirror[s];
+        for (int k = 0; k < NA; k++) wa[k] = featureWeights(s, dp.add[k], src.mirror[s]);
+        for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k], src.mirror[s]);
 
         updateScreluDot<NA, NS>(dst.values[s], src.values[s], wa, ws, network.outWeights[bucket] + (s == stm ? 0 : HIDDEN_SIZE), sums);
     }
