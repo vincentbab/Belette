@@ -21,7 +21,7 @@ namespace Belette { class Position; }
 namespace Belette::NNUE {
 
 constexpr int INPUT_SIZE = 768;
-constexpr int HIDDEN_SIZE = 768;
+constexpr int HIDDEN_SIZE = 1024;
 constexpr int OUTPUT_BUCKETS = 8;
 
 constexpr int QA = 255;
