@@ -10,7 +10,7 @@ INCBIN(Network, EVALFILE);
 
 namespace Belette::NNUE {
 
-constexpr size_t NETWORK_SIZE = sizeof(int16_t) * (INPUT_SIZE * HIDDEN_SIZE + HIDDEN_SIZE + 2 * HIDDEN_SIZE + 1);
+constexpr size_t NETWORK_SIZE = sizeof(int16_t) * (INPUT_SIZE * HIDDEN_SIZE + HIDDEN_SIZE + OUTPUT_BUCKETS * 2 * HIDDEN_SIZE + OUTPUT_BUCKETS);
 
 Network network;
 
@@ -28,7 +28,7 @@ void init() {
     data += sizeof(network.ftBiases);
     std::memcpy(network.outWeights, data, sizeof(network.outWeights));
     data += sizeof(network.outWeights);
-    std::memcpy(&network.outBias, data, sizeof(network.outBias));
+    std::memcpy(network.outBias, data, sizeof(network.outBias));
 }
 
 Accumulator computeAccumulator(const Position &pos) {
@@ -82,25 +82,26 @@ static inline void updateScreluDot(int16_t *dst, const int16_t *src, const int16
     }
 }
 
-static inline int output(Vec (&sums)[NB_SUMS]) {
+static inline int output(Vec (&sums)[NB_SUMS], int bucket) {
     for (int j = 1; j < NB_SUMS; j++) sums[0] = vecAdd32(sums[0], sums[j]);
 
-    int out = vecHsum32(sums[0]) / QA + network.outBias;
+    int out = vecHsum32(sums[0]) / QA + network.outBias[bucket];
     return out * EVAL_SCALE / (QA * QB);
 }
 
-int evaluate(const Accumulator &acc, Side stm) {
+int evaluate(const Accumulator &acc, Side stm, int bucket) {
     Vec sums[NB_SUMS];
     for (int j = 0; j < NB_SUMS; j++) sums[j] = vecZero();
 
-    screluDot(acc.values[stm], network.outWeights, sums);
-    screluDot(acc.values[~stm], network.outWeights + HIDDEN_SIZE, sums);
+    const int16_t *weights = network.outWeights[bucket];
+    screluDot(acc.values[stm], weights, sums);
+    screluDot(acc.values[~stm], weights + HIDDEN_SIZE, sums);
 
-    return output(sums);
+    return output(sums, bucket);
 }
 
 template<int NA, int NS>
-static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm) {
+static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm, int bucket) {
     Vec sums[NB_SUMS];
     for (int j = 0; j < NB_SUMS; j++) sums[j] = vecZero();
 
@@ -109,10 +110,10 @@ static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, co
         for (int k = 0; k < NA; k++) wa[k] = featureWeights(s, dp.add[k]);
         for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k]);
 
-        updateScreluDot<NA, NS>(dst.values[s], src.values[s], wa, ws, network.outWeights + (s == stm ? 0 : HIDDEN_SIZE), sums);
+        updateScreluDot<NA, NS>(dst.values[s], src.values[s], wa, ws, network.outWeights[bucket] + (s == stm ? 0 : HIDDEN_SIZE), sums);
     }
 
-    return output(sums);
+    return output(sums, bucket);
 }
 #else
 static inline int screluDot(const int16_t *acc, const int16_t *weights) {
@@ -125,25 +126,26 @@ static inline int screluDot(const int16_t *acc, const int16_t *weights) {
     return sum;
 }
 
-int evaluate(const Accumulator &acc, Side stm) {
-    int output = screluDot(acc.values[stm], network.outWeights)
-               + screluDot(acc.values[~stm], network.outWeights + HIDDEN_SIZE);
+int evaluate(const Accumulator &acc, Side stm, int bucket) {
+    const int16_t *weights = network.outWeights[bucket];
+    int output = screluDot(acc.values[stm], weights)
+               + screluDot(acc.values[~stm], weights + HIDDEN_SIZE);
 
-    output = output / QA + network.outBias;
+    output = output / QA + network.outBias[bucket];
     return output * EVAL_SCALE / (QA * QB);
 }
 
 template<int NA, int NS>
-static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm) {
+static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm, int bucket) {
     dst.updateFrom<NA, NS>(src, dp);
-    return evaluate(dst, stm);
+    return evaluate(dst, stm, bucket);
 }
 #endif
 
-int evaluateUpdate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm) {
-    if (dp.nAdd == 1 && dp.nSub == 1) return updateAndEvaluate<1, 1>(dst, src, dp, stm);
-    if (dp.nAdd == 1) return updateAndEvaluate<1, 2>(dst, src, dp, stm);
-    return updateAndEvaluate<2, 2>(dst, src, dp, stm);
+int evaluateUpdate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm, int bucket) {
+    if (dp.nAdd == 1 && dp.nSub == 1) return updateAndEvaluate<1, 1>(dst, src, dp, stm, bucket);
+    if (dp.nAdd == 1) return updateAndEvaluate<1, 2>(dst, src, dp, stm, bucket);
+    return updateAndEvaluate<2, 2>(dst, src, dp, stm, bucket);
 }
 
 } /* namespace Belette::NNUE */
