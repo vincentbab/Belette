@@ -22,11 +22,11 @@ namespace Belette::NNUE {
 
 constexpr int INPUT_SIZE = 768;
 constexpr int HIDDEN_SIZE = 768;
-constexpr int OUTPUT_BUCKETS = 8;
+constexpr int OUTPUT_BUCKETS = 16;
 
 constexpr int QA = 255;
 constexpr int QB = 64;
-constexpr int EVAL_SCALE = 320;
+constexpr int EVAL_SCALE = 322;
 
 #if defined(USE_AVX512)
 using Vec = __m512i;
