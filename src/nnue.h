@@ -22,10 +22,11 @@ namespace Belette::NNUE {
 
 constexpr int INPUT_SIZE = 768;
 constexpr int HIDDEN_SIZE = 768;
+constexpr int OUTPUT_BUCKETS = 8;
 
 constexpr int QA = 255;
 constexpr int QB = 64;
-constexpr int EVAL_SCALE = 365;
+constexpr int EVAL_SCALE = 370;
 
 #if defined(USE_AVX512)
 using Vec = __m512i;
@@ -72,11 +73,15 @@ static_assert(HIDDEN_SIZE % VEC_SIZE == 0);
 struct Network {
     alignas(64) int16_t ftWeights[INPUT_SIZE * HIDDEN_SIZE];
     alignas(64) int16_t ftBiases[HIDDEN_SIZE];
-    alignas(64) int16_t outWeights[2 * HIDDEN_SIZE];
-    int16_t outBias;
+    alignas(64) int16_t outWeights[OUTPUT_BUCKETS][2 * HIDDEN_SIZE];
+    int16_t outBias[OUTPUT_BUCKETS];
 };
 
 extern Network network;
+
+constexpr int outputBucket(int pieceCount) {
+    return (pieceCount - 2) / ((32 + OUTPUT_BUCKETS - 1) / OUTPUT_BUCKETS);
+}
 
 void init();
 
@@ -162,8 +167,8 @@ struct Accumulator {
 
 Accumulator computeAccumulator(const Position &pos);
 
-int evaluate(const Accumulator &acc, Side stm);
-int evaluateUpdate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm);
+int evaluate(const Accumulator &acc, Side stm, int bucket);
+int evaluateUpdate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm, int bucket);
 
 class AccumulatorStack {
 public:
@@ -185,9 +190,9 @@ public:
         return accs[idx];
     }
 
-    inline int evaluate(Side stm) {
+    inline int evaluate(Side stm, int bucket) {
         if (computed[idx])
-            return NNUE::evaluate(accs[idx], stm);
+            return NNUE::evaluate(accs[idx], stm, bucket);
 
         int i = idx;
         while (!computed[i - 1]) i--;
@@ -198,7 +203,7 @@ public:
         }
 
         computed[idx] = true;
-        return evaluateUpdate(accs[idx], accs[idx - 1], dirty[idx], stm);
+        return evaluateUpdate(accs[idx], accs[idx - 1], dirty[idx], stm, bucket);
     }
 
 private:
