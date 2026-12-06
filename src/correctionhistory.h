@@ -14,10 +14,10 @@
 
 namespace Belette {
 
-constexpr int CONT_CORR_PLIES = 7;
-constexpr int CONT_CORR_MAX_PLY = 8;
-constexpr int CONT_CORR2_PLIES = 6;
-constexpr int CONT_CORR2_MAX_PLY = 8;
+constexpr int CONT_CORR_PLIES = 4;
+constexpr int CONT_CORR_MAX_PLY = 5;
+constexpr int CONT_CORR2_PLIES = 3;
+constexpr int CONT_CORR2_MAX_PLY = 5;
 
 struct ContCorrContext {
     PieceToHistory* contCorr[CONT_CORR_PLIES];
@@ -88,15 +88,13 @@ public:
         if (isValidMove(prevMove)) {
             Piece pc = pos.getPieceAt(moveTo(prevMove));
             Square to = moveTo(prevMove);
-            const int weights[CONT_CORR_PLIES] = {CorrContPly2, CorrContPly3, CorrContPly4, CorrContPly5,
-                                                  CorrContPly6to8, CorrContPly6to8, CorrContPly6to8};
+            const int weights[CONT_CORR_PLIES] = {CorrContPly2, CorrContPly3, CorrContPly4, CorrContPly5};
             for (int i = 0; i < CONT_CORR_PLIES; i++)
                 correction += weights[i] * load((*ctx.contCorr[i])[pc][to]);
         }
 
         if (ctx.prevPiece2 != NO_PIECE) {
-            const int weights[CONT_CORR2_PLIES] = {CorrCont2Ply3, CorrCont2Ply4, CorrCont2Ply5,
-                                                   CorrCont2Ply6to8, CorrCont2Ply6to8, CorrCont2Ply6to8};
+            const int weights[CONT_CORR2_PLIES] = {CorrCont2Ply3, CorrCont2Ply4, CorrCont2Ply5};
             for (int i = 0; i < CONT_CORR2_PLIES; i++)
                 correction += weights[i] * load((*ctx.contCorr2[i])[ctx.prevPiece2][ctx.prevTo2]);
         }

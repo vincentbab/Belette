@@ -146,18 +146,12 @@ struct SearchData {
                 node(ply-2).contCorr,
                 node(ply-3).contCorr,
                 node(ply-4).contCorr,
-                node(ply-5).contCorr,
-                node(ply-6).contCorr,
-                node(ply-7).contCorr,
-                node(ply-8).contCorr
+                node(ply-5).contCorr
             },
             {
                 node(ply-3).contCorr2,
                 node(ply-4).contCorr2,
-                node(ply-5).contCorr2,
-                node(ply-6).contCorr2,
-                node(ply-7).contCorr2,
-                node(ply-8).contCorr2
+                node(ply-5).contCorr2
             },
             node(ply-2).movedPiece,
             node(ply-2).movedTo
