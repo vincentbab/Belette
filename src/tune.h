@@ -58,7 +58,7 @@ TUNABLE(MalusMainBase, 13, 0, 256, 12)
 TUNABLE(MalusMainMax, 1632, 512, 3072, 128)
 TUNABLE(MalusContMult, 225, 48, 256, 10)
 TUNABLE(MalusContBase, 6, 0, 256, 12)
-TUNABLE(MalusContMax, 531, 512, 3072, 128)
+TUNABLE(MalusContMax, 531, 256, 3072, 128)
 TUNABLE(MalusPawnMult, 111, 48, 256, 10)
 TUNABLE(MalusPawnBase, 87, 0, 256, 12)
 TUNABLE(MalusPawnMax, 1540, 512, 3072, 128)
@@ -81,7 +81,7 @@ TUNABLE(OrderPawn, 2849, 512, 4096, 200)
 TUNABLE(EvasionCont, 890, 256, 2560, 100)
 
 // statScore weights, in 1/1024
-TUNABLE(StatMain, 644, 512, 4096, 200)
+TUNABLE(StatMain, 644, 256, 4096, 200)
 TUNABLE(StatCont1, 1340, 256, 2560, 100)
 TUNABLE(StatCont2, 1290, 256, 2560, 100)
 
@@ -101,11 +101,11 @@ TUNABLE(RfpMargin, 113, 60, 200, 7)
 TUNABLE(RfpMarginImproving, 51, 20, 120, 5)
 
 // Razoring
-TUNABLE(RazorDepth, 4, 1, 4, 0.5)
+TUNABLE(RazorDepth, 4, 1, 6, 0.5)
 TUNABLE(RazorMargin, 351, 200, 700, 25)
 
 // Null move pruning (NMP)
-TUNABLE(NmpDepth, 5, 2, 5, 0.5)
+TUNABLE(NmpDepth, 5, 2, 7, 0.5)
 TUNABLE(NmpBase, 5, 2, 6, 0.5)
 TUNABLE(NmpDepthMult, 317, 128, 512, 20)
 TUNABLE(NmpEvalDiv, 169, 100, 400, 15)
@@ -113,7 +113,7 @@ TUNABLE(NmpEvalMax, 4, 1, 6, 0.5)
 
 // ProbCut
 TUNABLE(ProbCutDepth, 3, 2, 8, 0.5)
-TUNABLE(ProbCutMargin, 90, 80, 300, 10)
+TUNABLE(ProbCutMargin, 90, 40, 300, 10)
 TUNABLE(ProbCutImproving, 55, 0, 120, 6)
 TUNABLE(ProbCutTtDepth, 4, 1, 5, 0.5)
 
