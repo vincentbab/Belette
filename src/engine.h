@@ -36,15 +36,12 @@ struct SearchLimits {
     MoveList searchMoves;
 };
 
-constexpr int NODE_SENTINELS = std::max({CONT_HIST_MAX_PLY, CONT_CORR_MAX_PLY, CONT_CORR2_MAX_PLY});
+constexpr int NODE_SENTINELS = std::max(CONT_HIST_MAX_PLY, CONT_CORR_MAX_PLY);
 
 struct Node {
     Score staticEval;
     PieceToHistory* contHist;
     PieceToHistory* contCorr;
-    PieceToHistory* contCorr2;
-    Piece movedPiece;
-    Square movedTo;
     Move excludedMove = MOVE_NONE;
     int doubleExts = 0;
     int nbCutoffs = 0;
@@ -54,17 +51,11 @@ struct Node {
     inline void setMove(MoveHistory& moveHistory, SharedCorrectionHistory& corrHistory, const Position& pos, Move move) {
         contHist = moveHistory.getContHistEntry(pos, move);
         contCorr = corrHistory.getContCorrEntry(pos, move);
-        contCorr2 = corrHistory.getContCorr2Entry(pos, move);
-        movedPiece = pos.getPieceAt(moveFrom(move));
-        movedTo = moveTo(move);
     }
 
     inline void setNullMove(MoveHistory& moveHistory, SharedCorrectionHistory& corrHistory) {
         contHist = moveHistory.getDefaultContHist();
         contCorr = corrHistory.getDefaultContCorr();
-        contCorr2 = corrHistory.getDefaultContCorr2();
-        movedPiece = NO_PIECE;
-        movedTo = SQ_FIRST;
     }
 };
 
@@ -147,14 +138,7 @@ struct SearchData {
                 node(ply-3).contCorr,
                 node(ply-4).contCorr,
                 node(ply-5).contCorr
-            },
-            {
-                node(ply-3).contCorr2,
-                node(ply-4).contCorr2,
-                node(ply-5).contCorr2
-            },
-            node(ply-2).movedPiece,
-            node(ply-2).movedTo
+            }
         };
     }
 

@@ -16,14 +16,9 @@ namespace Belette {
 
 constexpr int CONT_CORR_PLIES = 4;
 constexpr int CONT_CORR_MAX_PLY = 5;
-constexpr int CONT_CORR2_PLIES = 3;
-constexpr int CONT_CORR2_MAX_PLY = 5;
 
 struct ContCorrContext {
     PieceToHistory* contCorr[CONT_CORR_PLIES];
-    PieceToHistory* contCorr2[CONT_CORR2_PLIES];
-    Piece prevPiece2;
-    Square prevTo2;
 };
 
 constexpr size_t CORR_HIST_BASE_SIZE = 16384;
@@ -39,8 +34,7 @@ public:
       nonPawnCorrHist(std::make_unique<MoveScore[]>(NB_SIDE * NB_SIDE * size)),
       minorCorrHist(std::make_unique<MoveScore[]>(NB_SIDE * size)),
       majorCorrHist(std::make_unique<MoveScore[]>(NB_SIDE * size)),
-      contCorrHist(std::make_unique<ContinuationHistory>()),
-      contCorr2Hist(std::make_unique<ContinuationHistory>()) { }
+      contCorrHist(std::make_unique<ContinuationHistory>()) { }
 
     inline void clear() {
         std::memset(pawnCorrHist.get(), 0, NB_SIDE * size * sizeof(MoveScore));
@@ -48,7 +42,6 @@ public:
         std::memset(minorCorrHist.get(), 0, NB_SIDE * size * sizeof(MoveScore));
         std::memset(majorCorrHist.get(), 0, NB_SIDE * size * sizeof(MoveScore));
         std::memset(contCorrHist.get(), 0, sizeof(ContinuationHistory));
-        std::memset(contCorr2Hist.get(), 0, sizeof(ContinuationHistory));
     }
 
     inline PieceToHistory* getContCorrEntry(const Position& pos, Move m) {
@@ -60,13 +53,6 @@ public:
         return &(*contCorrHist)[NO_PIECE][SQ_FIRST];
     }
 
-    inline PieceToHistory* getContCorr2Entry(const Position& pos, Move m) {
-        return &(*contCorr2Hist)[pos.getPieceAt(moveFrom(m))][moveTo(m)];
-    }
-
-    inline PieceToHistory* getDefaultContCorr2() {
-        return &(*contCorr2Hist)[NO_PIECE][SQ_FIRST];
-    }
 
     template<Side Me>
     inline void prefetchCorrection(const Position& pos) const {
@@ -93,11 +79,6 @@ public:
                 correction += weights[i] * load((*ctx.contCorr[i])[pc][to]);
         }
 
-        if (ctx.prevPiece2 != NO_PIECE) {
-            const int weights[CONT_CORR2_PLIES] = {CorrCont2Ply3, CorrCont2Ply4, CorrCont2Ply5};
-            for (int i = 0; i < CONT_CORR2_PLIES; i++)
-                correction += weights[i] * load((*ctx.contCorr2[i])[ctx.prevPiece2][ctx.prevTo2]);
-        }
 
         return std::clamp<Score>(eval + correction / (1024 * CORR_HIST_GRAIN), -SCORE_MATE_MAX_PLY + 1, SCORE_MATE_MAX_PLY - 1);
     }
@@ -122,11 +103,6 @@ public:
                     updateCorrEntry((*ctx.contCorr[i])[pc][to], diff, weight);
         }
 
-        if (ctx.prevPiece2 != NO_PIECE) {
-            for (int i = 0; i < CONT_CORR2_PLIES; i++)
-                if (ctx.contCorr2[i] != getDefaultContCorr2())
-                    updateCorrEntry((*ctx.contCorr2[i])[ctx.prevPiece2][ctx.prevTo2], diff, weight);
-        }
     }
 
 private:
@@ -137,7 +113,6 @@ private:
     std::unique_ptr<MoveScore[]> minorCorrHist;
     std::unique_ptr<MoveScore[]> majorCorrHist;
     std::unique_ptr<ContinuationHistory> contCorrHist;
-    std::unique_ptr<ContinuationHistory> contCorr2Hist;
 
     template<Side Me>
     inline MoveScore& pawnEntry(const Position& pos) const {
