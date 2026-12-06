@@ -26,7 +26,7 @@ constexpr int OUTPUT_BUCKETS = 8;
 
 constexpr int QA = 255;
 constexpr int QB = 64;
-constexpr int EVAL_SCALE = 300;
+constexpr int EVAL_SCALE = 280;
 
 #if defined(USE_AVX512)
 using Vec = __m512i;
