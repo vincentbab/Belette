@@ -438,8 +438,6 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
         node.pv.clear();
     }
 
-    node.doubleExts = RootNode ? 0 : sd->node(ply-1).doubleExts;
-
     sd->node(ply+1).nbCutoffs = 0;
 
     // Query Transposition Table
@@ -648,7 +646,6 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
             && std::abs(ttScore) < SCORE_MATE_MAX_PLY && ttLower && ttDepth >= depth - SeTtDepth)
         {
             Score singularBeta = ttScore - depth*SeMargin/1024;
-            int corrAdj = std::abs(node.staticEval - rawEval) * SeCorrMult / 1024;
 
             node.excludedMove = ttMove;
             Score score = pvSearch<Me, NodeType::NonPV, Frc>(singularBeta-1, singularBeta, (depth-1)*SeSearchDepth/1024, ply, cutNode);
@@ -658,16 +655,12 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
                 depth++;
 
             if (score < singularBeta) {
-                extension = 1;
+                int corrValue = std::abs(node.staticEval - rawEval);
+                int doubleMargin = SeDoubleMargin - corrValue * SeDoubleCorrMult / 1024;
+                int tripleMargin = SeTripleMargin - corrValue * SeTripleCorrMult / 1024;
 
-                // Double extension
-                if (!PvNode && node.doubleExts <= SeDoubleMax) {
-                    extension = 2;
-                    node.doubleExts++;
-
-                    if (score < singularBeta - SeTripleMargin + corrAdj)
-                        extension = 3;
-                }
+                extension = 1 + (!PvNode && score < singularBeta - doubleMargin)
+                              + (!PvNode && score < singularBeta - tripleMargin);
             } else if (score >= beta && std::abs(score) < SCORE_MATE_MAX_PLY) {
                 singularCutoff = score;
                 return false; // break;
