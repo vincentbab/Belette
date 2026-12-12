@@ -656,11 +656,10 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
 
             if (score < singularBeta) {
                 int corrValue = std::abs(node.staticEval - rawEval);
-                int doubleMargin = SeDoubleMargin - corrValue * SeDoubleCorrMult / 1024;
-                int tripleMargin = SeTripleMargin - corrValue * SeTripleCorrMult / 1024;
+                int doubleMargin = SeDoubleMargin + PvNode * SeDoublePvMargin - corrValue * SeDoubleCorrMult / 1024;
+                int tripleMargin = SeTripleMargin + PvNode * SeTriplePvMargin - corrValue * SeTripleCorrMult / 1024;
 
-                extension = 1 + (!PvNode && score < singularBeta - doubleMargin)
-                              + (!PvNode && score < singularBeta - tripleMargin);
+                extension = 1 + (score < singularBeta - doubleMargin) + (score < singularBeta - tripleMargin);
             } else if (score >= beta && std::abs(score) < SCORE_MATE_MAX_PLY) {
                 singularCutoff = score;
                 return false; // break;

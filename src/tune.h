@@ -169,6 +169,8 @@ TUNABLE(SeDepthIncMax, 11, 8, 18, 0.5)
 TUNABLE(SeDepthIncMargin, 2, -20, 40, 3)
 TUNABLE(SeDoubleMargin, 0, 0, 150, 6)
 TUNABLE(SeTripleMargin, 53, 10, 150, 6)
+TUNABLE(SeDoublePvMargin, 200, 0, 500, 20)
+TUNABLE(SeTriplePvMargin, 256, 0, 600, 20)
 TUNABLE(SeNegTt, 1, -2, 2, 0.5)
 TUNABLE(SeNegCut, 2, -2, 2, 0.5)
 
