@@ -665,7 +665,7 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
                 singularCutoff = score;
                 return false; // break;
             } else if (ttScore >= beta) {
-                extension = -SeNegTt;
+                extension = -SeNegTt - !ttPv;
             } else if (cutNode) {
                 extension = -SeNegCut;
             }
