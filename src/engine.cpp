@@ -502,7 +502,7 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
     }
 
     // Null move pruning (NMP)
-    if (!PvNode && !inCheck && !excludedMove && depth >= NmpDepth
+    if (cutNode && !inCheck && !excludedMove && depth >= NmpDepth
         && pos.previousMove() != MOVE_NULL && pos.hasNonPawnMateriel<Me>() && eval >= beta
         && ply >= sd->nmpMinPly)
     {
