@@ -527,6 +527,8 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
 
             if (v >= beta)
                 return score;
+        } else if (score >= beta - NmpNearMissMargin && depth >= 2) {
+            depth--;
         }
     }
 

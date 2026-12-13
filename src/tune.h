@@ -110,6 +110,7 @@ TUNABLE(NmpBase, 5, 2, 6, 0.5)
 TUNABLE(NmpDepthMult, 352, 128, 512, 20)
 TUNABLE(NmpEvalDiv, 164, 100, 400, 15)
 TUNABLE(NmpEvalMax, 4, 1, 6, 0.5)
+TUNABLE(NmpNearMissMargin, 50, 20, 120, 6)
 
 // ProbCut
 TUNABLE(ProbCutDepth, 3, 2, 8, 0.5)
