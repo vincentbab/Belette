@@ -659,7 +659,7 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
                 extension = 1 + (!PvNode && score < singularBeta - doubleMargin)
                               + (!PvNode && score < singularBeta - tripleMargin);
 
-                if (!PvNode)
+                if (!PvNode && depth < SeDepthIncMax)
                     depth++;
             } else if (score >= beta && std::abs(score) < SCORE_MATE_MAX_PLY) {
                 singularCutoff = score;
