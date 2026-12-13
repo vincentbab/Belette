@@ -135,8 +135,7 @@ struct SearchData {
             {
                 node(ply-2).contCorr,
                 node(ply-3).contCorr,
-                node(ply-4).contCorr,
-                node(ply-5).contCorr
+                node(ply-4).contCorr
             }
         };
     }

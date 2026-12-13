@@ -14,8 +14,8 @@
 
 namespace Belette {
 
-constexpr int CONT_CORR_PLIES = 4;
-constexpr int CONT_CORR_MAX_PLY = 5;
+constexpr int CONT_CORR_PLIES = 3;
+constexpr int CONT_CORR_MAX_PLY = 4;
 
 struct ContCorrContext {
     PieceToHistory* contCorr[CONT_CORR_PLIES];
@@ -74,7 +74,7 @@ public:
         if (isValidMove(prevMove)) {
             Piece pc = pos.getPieceAt(moveTo(prevMove));
             Square to = moveTo(prevMove);
-            const int weights[CONT_CORR_PLIES] = {CorrContPly2, CorrContPly3, CorrContPly4, CorrContPly5};
+            const int weights[CONT_CORR_PLIES] = {CorrContPly2, CorrContPly3, CorrContPly4};
             for (int i = 0; i < CONT_CORR_PLIES; i++)
                 correction += weights[i] * load((*ctx.contCorr[i])[pc][to]);
         }

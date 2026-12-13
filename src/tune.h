@@ -184,7 +184,6 @@ TUNABLE(CorrMajor, 1091, 256, 2048, 80)
 TUNABLE(CorrContPly2, 1573, 0, 2560, 80)
 TUNABLE(CorrContPly3, 1151, 0, 2560, 80)
 TUNABLE(CorrContPly4, 1073, 0, 2560, 80)
-TUNABLE(CorrContPly5, 1111, 0, 2560, 80)
 
 // Correction history update
 TUNABLE(CorrUpdateBase, 0, 0, 4, 0.5)
