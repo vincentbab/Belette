@@ -651,9 +651,6 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
             Score score = pvSearch<Me, NodeType::NonPV, Frc>(singularBeta-1, singularBeta, (depth-1)*SeSearchDepth/1024, ply, cutNode);
             node.excludedMove = MOVE_NONE;
 
-            if (!PvNode && depth < SeDepthIncMax && score < singularBeta + SeDepthIncMargin)
-                depth++;
-
             if (score < singularBeta) {
                 int corrValue = std::abs(node.staticEval - rawEval);
                 int doubleMargin = SeDoubleMargin - corrValue * SeDoubleCorrMult / 1024;
@@ -661,6 +658,9 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
 
                 extension = 1 + (!PvNode && score < singularBeta - doubleMargin)
                               + (!PvNode && score < singularBeta - tripleMargin);
+
+                if (!PvNode)
+                    depth++;
             } else if (score >= beta && std::abs(score) < SCORE_MATE_MAX_PLY) {
                 singularCutoff = score;
                 return false; // break;
