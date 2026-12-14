@@ -503,8 +503,10 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
 
     // Null move pruning (NMP)
     if (cutNode && !inCheck && !excludedMove && depth >= NmpDepth
-        && pos.previousMove() != MOVE_NULL && pos.hasNonPawnMateriel<Me>() && eval >= beta
-        && ply >= sd->nmpMinPly)
+        // && pos.previousMove() != MOVE_NULL // not needed anymore
+        && ply >= sd->nmpMinPly
+        && pos.hasNonPawnMateriel<Me>()
+        && eval >= beta + std::max(NmpMarginBase - NmpMarginDepthMult * depth / 1024, 0))
     {
         tt.prefetch(pos.getHashAfterNullMove());
         int R = NmpBase + depth * NmpDepthMult / 1024 + std::min((eval - beta) / NmpEvalDiv, NmpEvalMax);
