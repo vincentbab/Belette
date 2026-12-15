@@ -32,11 +32,13 @@ public:
     inline bool hashEquals(uint64_t hash) const { return hash16 == (uint16_t)hash; }
     inline Move move() const { return (Move)move16; }
     inline Score eval() const { return eval16; }
-    inline Score score(int ply) const {
-        return score16 == SCORE_NONE ? SCORE_NONE
-             : score16 >=  SCORE_MATE_MAX_PLY ? score16 - ply
-             : score16 <= -SCORE_MATE_MAX_PLY ? score16 + ply 
-             : score16;
+    inline Score score(int ply, int rule50) const {
+        if (score16 == SCORE_NONE) return SCORE_NONE;
+        if (score16 >= SCORE_MATE_MAX_PLY)
+            return SCORE_MATE - score16 > 100 - rule50 ? SCORE_MATE_MAX_PLY - 1 : score16 - ply;
+        if (score16 <= -SCORE_MATE_MAX_PLY)
+            return SCORE_MATE + score16 > 100 - rule50 ? -SCORE_MATE_MAX_PLY + 1 : score16 + ply;
+        return score16;
     }
     inline void score(Score s, int ply) {
         score16 = (int16_t) (s ==  SCORE_NONE   ? SCORE_NONE

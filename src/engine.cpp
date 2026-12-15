@@ -444,7 +444,7 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
 
     // Query Transposition Table
     auto&&[ttHit, tte] = tt.get(pos.hash());
-    Score ttScore = tte->score(ply);
+    Score ttScore = tte->score(ply, pos.getFiftyMoveRule());
     bool ttPv = PvNode || (ttHit && tte->isPv());
     Move ttMove = ttHit ? tte->move() : MOVE_NONE;
     bool ttTactical = ttHit && isValidMove(ttMove) && pos.isTactical<Frc>(ttMove);
@@ -452,7 +452,8 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
     bool ttLower = tte->isLowerBound();
 
     // Transposition Table cutoff
-    if (!PvNode && !excludedMove && ttHit && ttDepth >= depth && tte->canCutoff(ttScore, beta)) {
+    if (!PvNode && !excludedMove && ttHit && ttDepth >= depth && tte->canCutoff(ttScore, beta)
+        && pos.getFiftyMoveRule() < 90) {
         return ttScore;
     }
 
@@ -841,7 +842,7 @@ Score SearchThread::qSearch(Score alpha, Score beta, int ply) {
     auto&&[ttHit, tte] = tt.get(pos.hash());
     bool ttPv = PvNode || (ttHit && tte->isPv());
     int ttDepth = inCheck ? 1 : 0; // If we are in check use depth=1 because when we are in check we go through all moves
-    Score ttScore = tte->score(ply);
+    Score ttScore = tte->score(ply, pos.getFiftyMoveRule());
 
     // Transposition Table cutoff
     if (!PvNode && ttHit && tte->depth() >= ttDepth && tte->canCutoff(ttScore, beta)) {
