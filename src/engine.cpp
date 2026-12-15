@@ -479,6 +479,15 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
             improving = (node.staticEval > sd->node(ply - 2).staticEval);
         else if (ply >= 4 && sd->node(ply - 4).staticEval != SCORE_NONE)
             improving = (node.staticEval > sd->node(ply - 4).staticEval);
+
+        // Static eval difference history
+        const Move prevMove = pos.previousMove();
+        if (!RootNode && !excludedMove && isValidMove(prevMove) && moveType(prevMove) == NORMAL
+            && pos.previousCapture() == NO_PIECE && sd->node(ply - 1).staticEval != SCORE_NONE)
+        {
+            int gain = std::clamp(-(sd->node(ply - 1).staticEval + node.staticEval), -EvalDiffClamp, EvalDiffClamp);
+            sd->moveHistory.updateEvalDiff<Me>(pos, prevMove, (gain + EvalDiffOffset) * EvalDiffMult);
+        }
     } else {
         node.staticEval = eval = SCORE_NONE;
     }
