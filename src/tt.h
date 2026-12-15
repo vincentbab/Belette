@@ -40,7 +40,7 @@ public:
             return SCORE_MATE + score16 > 100 - rule50 ? -SCORE_MATE_MAX_PLY + 1 : score16 + ply;
         return score16;
     }
-    inline void score(Score s, int ply) {
+    inline void setScore(Score s, int ply) {
         score16 = (int16_t) (s ==  SCORE_NONE   ? SCORE_NONE
                            : s >=  SCORE_MATE_MAX_PLY ? s + ply
                            : s <= -SCORE_MATE_MAX_PLY ? s - ply : s);
