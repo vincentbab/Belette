@@ -378,6 +378,8 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
         return qSearch<Me, QNodeType, Frc>(alpha, beta, ply);
     }
 
+    depth = std::min(depth, MAX_PLY - 1);
+
     // Update selDepth
     if (PvNode && sd->selDepth < ply + 1) {
         sd->selDepth = ply + 1;
