@@ -259,7 +259,12 @@ void SearchThread::idSearch() {
                 delta += delta * AspGrowth / 1024;
             }
 
-            if (searchAborted() && (depth > 1 || score == -SCORE_INFINITE || sd->pvIdx > 0)) break;
+            if (searchAborted() && (depth > 1 || score == -SCORE_INFINITE || sd->pvIdx > 0)) {
+                if (depth > 1 && multiPv == 1 && !sd->node(0).pv.empty() && score > -SCORE_MATE_MAX_PLY
+                    && (bestScore < SCORE_MATE_MAX_PLY || score >= bestScore))
+                    bestPv = pvLines[0].pv = sd->node(0).pv;
+                break;
+            }
 
             lines.push_back(PvLine{sd->node(0).pv, score, depth, sd->selDepth});
 
