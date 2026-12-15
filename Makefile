@@ -57,7 +57,7 @@ ifeq ($(TUNE),1)
 	CPPFLAGS += -DTUNE
 endif
 CPPFLAGS_DEBUG := $(CPPFLAGS) -g -O0 -DDEBUG
-CPPFLAGS_RELEASE := $(CPPFLAGS) -O3 -funroll-loops -finline -fomit-frame-pointer -flto -DNDEBUG
+CPPFLAGS_RELEASE := $(CPPFLAGS) -O3 -funroll-loops -finline -fomit-frame-pointer -flto -DNDEBUG -falign-functions=64
 
 LDFLAGS := -Wall -std=c++20 -fno-rtti $(ARCH_FLAGS) $(LD_FLAGS) -static
 LDFLAGS_DEBUG := $(LDFLAGS)
