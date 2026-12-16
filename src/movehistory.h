@@ -155,6 +155,11 @@ public:
             updateCapture(pos, m, -captureMalus);
         }
     }
+    template<Side Me>
+    inline void updateEvalDiff(const Position& pos, Move prevMove, MoveScore bonus) {
+        updateHistoryEntry(getButterfly<~Me>(pos.previousThreatsFor(KING), prevMove), bonus);
+    }
+
 private:
     Move counterMoves[NB_PIECE][NB_SQUARE];
     Move killerMoves[MAX_PLY+1][2];
@@ -165,7 +170,11 @@ private:
 
     template<Side Me>
     inline MoveScore& getButterfly(const Position& pos, Move m) const {
-        Bitboard threats = pos.threatsFor(KING);
+        return getButterfly<Me>(pos.threatsFor(KING), m);
+    }
+
+    template<Side Me>
+    inline MoveScore& getButterfly(Bitboard threats, Move m) const {
         return (*history)[Me][bool(threats & moveFrom(m))][bool(threats & moveTo(m))][moveFromTo(m)];
     }
 
