@@ -76,6 +76,7 @@ TUNABLE(OrderCont1, 1465, 256, 2560, 100)
 TUNABLE(OrderCont2, 1772, 256, 2560, 100)
 TUNABLE(OrderCont4, 1027, 256, 2560, 100)
 TUNABLE(OrderPawn, 2772, 512, 4096, 200)
+TUNABLE(OrderPieceTo, 939, 0, 4096, 200)
 
 // Evasion ordering weight, in 1/1024
 TUNABLE(EvasionCont, 957, 256, 2560, 100)
@@ -84,6 +85,7 @@ TUNABLE(EvasionCont, 957, 256, 2560, 100)
 TUNABLE(StatMain, 368, 256, 4096, 200)
 TUNABLE(StatCont1, 1286, 256, 2560, 100)
 TUNABLE(StatCont2, 1157, 256, 2560, 100)
+TUNABLE(StatPieceTo, 184, 0, 4096, 200)
 
 // Move picker
 TUNABLE(GoodQuietThreshold, -1838, -16000, 8000, 1000)

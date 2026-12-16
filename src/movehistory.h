@@ -25,6 +25,8 @@ using ContinuationHistory = std::array<std::array<PieceToHistory, NB_SQUARE>, NB
 
 using ButterflyHistory = std::array<std::array<std::array<std::array<MoveScore, NB_SQUARE*NB_SQUARE>, 2>, 2>, NB_SIDE>;
 
+using ThreatPieceToHistory = std::array<std::array<PieceToHistory, 2>, 2>;
+
 constexpr int CONT_HIST_PLIES = 3;
 constexpr int CONT_HIST_MAX_PLY = 4;
 constexpr int QSEARCH_CONT_HIST_PLIES = 1;
@@ -37,7 +39,8 @@ using CaptureHistory = std::array<std::array<std::array<std::array<std::array<Mo
 
 class MoveHistory {
 public:
-    MoveHistory(): counterMoves{}, killerMoves{}, history(std::make_unique<ButterflyHistory>()), captureHistory(std::make_unique<CaptureHistory>()),
+    MoveHistory(): counterMoves{}, killerMoves{}, history(std::make_unique<ButterflyHistory>()),
+        pieceToHistory(std::make_unique<ThreatPieceToHistory>()), captureHistory(std::make_unique<CaptureHistory>()),
         continuationHistory(std::make_unique<ContinuationHistory>()),
         pawnHistory(std::make_unique<PawnHistory>()) { }
 
@@ -45,6 +48,7 @@ public:
         std::memset(counterMoves, 0, sizeof(counterMoves));
         std::memset(killerMoves, 0, sizeof(killerMoves));
         std::memset(history.get(), 0, sizeof(ButterflyHistory));
+        std::memset(pieceToHistory.get(), 0, sizeof(ThreatPieceToHistory));
         std::memset(captureHistory.get(), 0, sizeof(CaptureHistory));
         std::memset(continuationHistory.get(), 0, sizeof(ContinuationHistory));
         std::memset(pawnHistory.get(), 0, sizeof(PawnHistory));
@@ -81,7 +85,8 @@ public:
               + OrderCont1 * (*contHist[0])[pc][to]
               + OrderCont2 * (*contHist[1])[pc][to]
               + OrderCont4 * (*contHist[2])[pc][to]
-              + OrderPawn * getPawnHistory(pos, m)) / 1024;
+              + OrderPawn * getPawnHistory(pos, m)
+              + OrderPieceTo * getPieceTo(pos, m)) / 1024;
     }
 
     template<Side Me>
@@ -91,7 +96,8 @@ public:
 
         return (StatMain * getButterfly<Me>(pos, m)
               + StatCont1 * (*contHist[0])[pc][to]
-              + StatCont2 * (*contHist[1])[pc][to]) / 1024;
+              + StatCont2 * (*contHist[1])[pc][to]
+              + StatPieceTo * getPieceTo(pos, m)) / 1024;
     }
 
     template<Side Me, int NbContHist>
@@ -159,6 +165,7 @@ private:
     Move counterMoves[NB_PIECE][NB_SQUARE];
     Move killerMoves[MAX_PLY+1][2];
     std::unique_ptr<ButterflyHistory> history;
+    std::unique_ptr<ThreatPieceToHistory> pieceToHistory;
     std::unique_ptr<CaptureHistory> captureHistory;
     std::unique_ptr<ContinuationHistory> continuationHistory;
     std::unique_ptr<PawnHistory> pawnHistory;
@@ -167,6 +174,11 @@ private:
     inline MoveScore& getButterfly(const Position& pos, Move m) const {
         Bitboard threats = pos.threatsFor(KING);
         return (*history)[Me][bool(threats & moveFrom(m))][bool(threats & moveTo(m))][moveFromTo(m)];
+    }
+
+    inline MoveScore& getPieceTo(const Position& pos, Move m) const {
+        Bitboard threats = pos.threatsFor(KING);
+        return (*pieceToHistory)[bool(threats & moveFrom(m))][bool(threats & moveTo(m))][pos.getPieceAt(moveFrom(m))][moveTo(m)];
     }
 
     inline MoveScore& captureEntry(const Position& pos, Move m) const {
@@ -209,6 +221,7 @@ private:
     template<Side Me>
     inline void updateQuiet(const Position& pos, Move m, MoveScore main, MoveScore cont, MoveScore pawn, PieceToHistory* const* contHist) {
         updateHistoryEntry(getButterfly<Me>(pos, m), main);
+        updateHistoryEntry(getPieceTo(pos, m), main);
 
         Piece pc = pos.getPieceAt(moveFrom(m));
         Square to = moveTo(m);
