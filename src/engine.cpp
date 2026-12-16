@@ -782,6 +782,10 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
         return excludedMove ? alpha : inCheck ? -SCORE_MATE + ply : SCORE_DRAW;
     }
 
+    // Fail-firm
+    if (bestScore >= beta && bestScore < SCORE_MATE_MAX_PLY)
+        bestScore = (bestScore * (depth + 3) + beta) / (depth + 4);
+
     // Update correction history
     if (!inCheck && !excludedMove && !(RootNode && sd->pvIdx > 0) && !(bestMove != MOVE_NONE && pos.isTactical<Frc>(bestMove)) && std::abs(bestScore) < SCORE_MATE_MAX_PLY
         && ((bestScore < node.staticEval && bestScore < beta) || (bestScore > node.staticEval && bestMove != MOVE_NONE)))
