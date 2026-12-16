@@ -25,8 +25,8 @@ using ContinuationHistory = std::array<std::array<PieceToHistory, NB_SQUARE>, NB
 
 using ButterflyHistory = std::array<std::array<std::array<std::array<MoveScore, NB_SQUARE*NB_SQUARE>, 2>, 2>, NB_SIDE>;
 
-constexpr int CONT_HIST_PLIES = 3;
-constexpr int CONT_HIST_MAX_PLY = 4;
+constexpr int CONT_HIST_PLIES = 4;
+constexpr int CONT_HIST_MAX_PLY = 6;
 constexpr int QSEARCH_CONT_HIST_PLIES = 1;
 
 constexpr int PAWN_HIST_SIZE = 4096;
@@ -81,6 +81,7 @@ public:
               + OrderCont1 * (*contHist[0])[pc][to]
               + OrderCont2 * (*contHist[1])[pc][to]
               + OrderCont4 * (*contHist[2])[pc][to]
+              + OrderCont6 * (*contHist[3])[pc][to]
               + OrderPawn * getPawnHistory(pos, m)) / 1024;
     }
 

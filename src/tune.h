@@ -75,6 +75,7 @@ TUNABLE(OrderMain, 1878, 512, 4096, 200)
 TUNABLE(OrderCont1, 1465, 256, 2560, 100)
 TUNABLE(OrderCont2, 1772, 256, 2560, 100)
 TUNABLE(OrderCont4, 1027, 256, 2560, 100)
+TUNABLE(OrderCont6, 832, 256, 2560, 100)
 TUNABLE(OrderPawn, 2772, 512, 4096, 200)
 
 // Evasion ordering weight, in 1/1024
