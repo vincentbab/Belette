@@ -144,6 +144,8 @@ public:
     template<bool Frc = false> inline bool isTactical(Move m) const { return isCapture<Frc>(m) || (moveType(m) == PROMOTION && movePromotionType(m) == QUEEN); }
 
     inline Move previousMove() const { return state->move; }
+    inline Piece previousCapture() const { return state->capture; }
+    inline Bitboard previousThreatsFor(PieceType pt) const { return state->prev().threatsFor[pt]; }
     
     bool see(Move m, int threshold) const ;
     template<Side Me, bool Frc = false> inline bool givesCheck(Move m) const;

@@ -782,6 +782,14 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
         return excludedMove ? alpha : inCheck ? -SCORE_MATE + ply : SCORE_DRAW;
     }
 
+    // Prior move bonus
+    if (!RootNode && !excludedMove && bestMove == MOVE_NONE) {
+        const Move prevMove = pos.previousMove();
+
+        if (isValidMove(prevMove) && moveType(prevMove) == NORMAL && pos.previousCapture() == NO_PIECE)
+            sd->moveHistory.updatePriorQuiet<~Me>(pos, prevMove, depth);
+    }
+
     // Update correction history
     if (!inCheck && !excludedMove && !(RootNode && sd->pvIdx > 0) && !(bestMove != MOVE_NONE && pos.isTactical<Frc>(bestMove)) && std::abs(bestScore) < SCORE_MATE_MAX_PLY
         && ((bestScore < node.staticEval && bestScore < beta) || (bestScore > node.staticEval && bestMove != MOVE_NONE)))

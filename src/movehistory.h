@@ -155,6 +155,14 @@ public:
             updateCapture(pos, m, -captureMalus);
         }
     }
+
+    template<Side Me>
+    inline void updatePriorQuiet(const Position& pos, Move prevMove, int depth) {
+        updateHistoryEntry(
+            getButterfly<Me>(pos.previousThreatsFor(KING), prevMove),
+            historyValue(depth, BonusMainMult, BonusMainBase, BonusMainMax) * PriorQuietScale / 1024
+        );
+    }
 private:
     Move counterMoves[NB_PIECE][NB_SQUARE];
     Move killerMoves[MAX_PLY+1][2];
@@ -165,7 +173,11 @@ private:
 
     template<Side Me>
     inline MoveScore& getButterfly(const Position& pos, Move m) const {
-        Bitboard threats = pos.threatsFor(KING);
+        return getButterfly<Me>(pos.threatsFor(KING), m);
+    }
+
+    template<Side Me>
+    inline MoveScore& getButterfly(Bitboard threats, Move m) const {
         return (*history)[Me][bool(threats & moveFrom(m))][bool(threats & moveTo(m))][moveFromTo(m)];
     }
 
@@ -212,11 +224,21 @@ private:
 
         Piece pc = pos.getPieceAt(moveFrom(m));
         Square to = moveTo(m);
-        for (int i = 0; i < CONT_HIST_PLIES; i++)
-            if (contHist[i] != getDefaultContHist())
-                updateHistoryEntry((*contHist[i])[pc][to], cont, GravityCont * 1024);
 
-        updateHistoryEntry((*pawnHistory)[pos.pawnHash() & (PAWN_HIST_SIZE - 1)][pc][to], pawn);
+        for (int i = 0; i < CONT_HIST_PLIES; i++) {
+            if (contHist[i] != getDefaultContHist()) {
+                updateHistoryEntry(
+                    (*contHist[i])[pc][to], 
+                    cont, 
+                    GravityCont * 1024
+                );
+            }
+        }
+
+        updateHistoryEntry(
+            (*pawnHistory)[pos.pawnHash() & (PAWN_HIST_SIZE - 1)][pc][to], 
+            pawn
+        );
     }
 };
 

@@ -52,6 +52,9 @@ TUNABLE(BonusCaptMult, 100, 48, 256, 10)
 TUNABLE(BonusCaptBase, 63, 0, 256, 12)
 TUNABLE(BonusCaptMax, 1278, 512, 3072, 128)
 
+// Prior move bonus, in 1/1024
+TUNABLE(PriorQuietScale, 1024, 0, 4096, 100)
+
 // History malus
 TUNABLE(MalusMainMult, 96, 48, 256, 10)
 TUNABLE(MalusMainBase, 23, 0, 256, 12)
