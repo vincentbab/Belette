@@ -85,6 +85,12 @@ TUNABLE(StatMain, 368, 256, 4096, 200)
 TUNABLE(StatCont1, 1286, 256, 2560, 100)
 TUNABLE(StatCont2, 1157, 256, 2560, 100)
 
+// Static eval difference history
+TUNABLE(EvalDiffMin, -11, -400, -5, 20)
+TUNABLE(EvalDiffMax, 21, 10, 400, 20)
+TUNABLE(EvalDiffOffset, 0, 0, 150, 8)
+TUNABLE(EvalDiffMult, 96, 16, 192, 10)
+
 // Move picker
 TUNABLE(GoodQuietThreshold, -1838, -16000, 8000, 1000)
 TUNABLE(ThreatMinor, 12865, 0, 30000, 1500)
