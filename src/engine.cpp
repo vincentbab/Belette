@@ -431,7 +431,8 @@ Score SearchThread::pvSearch(Score alpha, Score beta, int depth, int ply, bool c
     PieceToHistory* contHist[CONT_HIST_PLIES] = {
         sd->node(ply-1).contHist,
         sd->node(ply-2).contHist,
-        sd->node(ply-4).contHist
+        sd->node(ply-4).contHist,
+        sd->node(ply-6).contHist
     };
 
     const ContCorrContext corrCtx = sd->contCorrContext(ply);
@@ -888,7 +889,8 @@ Score SearchThread::qSearch(Score alpha, Score beta, int ply) {
     PieceToHistory* contHist[CONT_HIST_PLIES] = {
         sd->node(ply-1).contHist,
         sd->node(ply-2).contHist,
-        sd->node(ply-4).contHist
+        sd->node(ply-4).contHist,
+        sd->node(ply-6).contHist
     };
 
     MovePicker mp(pos, useTTMove ? ttMove : MOVE_NONE, &sd->moveHistory, contHist);
