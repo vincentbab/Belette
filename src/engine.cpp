@@ -251,7 +251,7 @@ void SearchThread::idSearch() {
                     //std::cout << "  Fail High: a=" << alpha << " b=" << beta << " score=" << score << std::endl;
                     beta = std::min(score + delta, SCORE_INFINITE);
                     //searchDepth = std::max(std::max(1, depth - 4), searchDepth - 1);
-                    searchDepth = std::max(1, searchDepth - (std::abs(score) < 1000));
+                    searchDepth = std::max(1, searchDepth - (std::abs(score) < 1818));
                 } else {
                     break;
                 }
@@ -310,7 +310,7 @@ void SearchThread::idSearch() {
             // Falling eval
             if (depth >= 5) {
                 const Score prevSearch = lastSearchScore != SCORE_NONE ? lastSearchScore : bestScore;
-                const double falling = 1.0 + (TmFallPrev * double(prevSearch - bestScore) + TmFallIter * double(iterScores[depth - 3] - bestScore)) / 1000.0;
+                const double falling = 1.0 + (TmFallPrev * double(prevSearch - bestScore) + TmFallIter * double(iterScores[depth - 3] - bestScore)) / 2000.0;
                 sd->softScale *= std::clamp(falling, TmFallMin / 1000.0, TmFallMax / 1000.0);
             }
         }

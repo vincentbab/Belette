@@ -7,20 +7,20 @@
 
 namespace Belette {
 
-constexpr Score PawnValueMg = 85;
-constexpr Score PawnValueEg = 100;
+constexpr Score PawnValueMg = 155;
+constexpr Score PawnValueEg = 182;
 
-constexpr Score KnightValueMg = 335;
-constexpr Score KnightValueEg = 285;
+constexpr Score KnightValueMg = 609;
+constexpr Score KnightValueEg = 518;
 
-constexpr Score BishopValueMg = 360;
-constexpr Score BishopValueEg = 300;
+constexpr Score BishopValueMg = 655;
+constexpr Score BishopValueEg = 545;
 
-constexpr Score RookValueMg = 455;
-constexpr Score RookValueEg = 525;
+constexpr Score RookValueMg = 827;
+constexpr Score RookValueEg = 955;
 
-constexpr Score QueenValueMg = 1025;
-constexpr Score QueenValueEg = 985;
+constexpr Score QueenValueMg = 1864;
+constexpr Score QueenValueEg = 1791;
 
 constexpr Score PIECE_TYPE_VALUE[NB_PIECE_TYPE][NB_PHASE] = {
     {},

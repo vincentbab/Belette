@@ -199,7 +199,7 @@ enum class NodeType {
 // Number of threads sharing one correction history (0 = all threads)
 constexpr int CORR_HIST_SHARED_THREADS = 32;
 
-constexpr int VOTE_SCORE_BASE = 20;
+constexpr int VOTE_SCORE_BASE = 36;
 
 constexpr int HARD_NODES_FACTOR = 8;
 

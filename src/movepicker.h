@@ -241,7 +241,7 @@ MoveScore MovePicker::scoreEvasion(Move m) {
 
 template<Side Me>
 MoveScore MovePicker::scoreTactical(Move m) {
-    MoveScore score = TacticalMvv*PieceValue<MG>(pos->getPieceAt(moveTo(m))) - (int)pieceType(pos->getPieceAt(moveFrom(m))); // MVV-LVA
+    MoveScore score = TacticalMvv*PieceValue<MG>(pos->getPieceAt(moveTo(m))) / 1024 - (int)pieceType(pos->getPieceAt(moveFrom(m))); // MVV-LVA
 
     // Capture history
     if (moveHistory != nullptr) [[likely]]

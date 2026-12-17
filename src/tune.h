@@ -92,33 +92,33 @@ TUNABLE(ThreatMinor, 12865, 0, 30000, 1500)
 TUNABLE(ThreatRook, 27581, 0, 50000, 2500)
 TUNABLE(ThreatQueen, 46877, 0, 100000, 5000)
 TUNABLE(CheckBonus, 10717, 0, 20000, 1000)
-TUNABLE(TacticalMvv, 10, 2, 20, 1)
-TUNABLE(BadCaptureSee, 41, 0, 150, 8)
-TUNABLE(BadCaptureHist, 37, 0, 128, 6)
+TUNABLE(TacticalMvv, 5632, 1126, 11264, 563.2)
+TUNABLE(BadCaptureSee, 75, 0, 273, 14.5)
+TUNABLE(BadCaptureHist, 67, 0, 233, 10.9)
 
 // Reverse futility pruning (RFP)
 TUNABLE(RfpDepth, 8, 4, 12, 0.5)
-TUNABLE(RfpMargin, 105, 60, 200, 7)
-TUNABLE(RfpMarginImproving, 51, 20, 120, 5)
+TUNABLE(RfpMargin, 191, 109, 364, 12.7)
+TUNABLE(RfpMarginImproving, 93, 36, 218, 9.1)
 
 // Razoring
 TUNABLE(RazorDepth, 4, 1, 6, 0.5)
-TUNABLE(RazorMargin, 340, 200, 700, 25)
+TUNABLE(RazorMargin, 618, 364, 1273, 45.5)
 
 // Null move pruning (NMP)
 TUNABLE(NmpDepth, 4, 0, 7, 0.5)
 TUNABLE(NmpBase, 5, 2, 8, 0.5)
 TUNABLE(NmpDepthMult, 378, 128, 640, 32)
-TUNABLE(NmpEvalDiv, 153, 100, 400, 15)
+TUNABLE(NmpEvalDiv, 278, 182, 727, 27.3)
 TUNABLE(NmpEvalMax, 4, 1, 8, 0.5)
-TUNABLE(NmpNearMissMargin, 49, 10, 150, 6)
-TUNABLE(NmpMarginBase, 53, 0, 400, 30)
-TUNABLE(NmpMarginDepthMult, 2131, 0, 20480, 480)
+TUNABLE(NmpNearMissMargin, 89, 18, 273, 10.9)
+TUNABLE(NmpMarginBase, 96, 0, 727, 54.5)
+TUNABLE(NmpMarginDepthMult, 3875, 0, 37236, 872.7)
 
 // ProbCut
 TUNABLE(ProbCutDepth, 3, 2, 8, 0.5)
-TUNABLE(ProbCutMargin, 129, 40, 300, 10)
-TUNABLE(ProbCutImproving, 43, 0, 120, 6)
+TUNABLE(ProbCutMargin, 235, 73, 545, 18.2)
+TUNABLE(ProbCutImproving, 78, 0, 218, 10.9)
 TUNABLE(ProbCutTtDepth, 4, 1, 5, 0.5)
 
 // Move count pruning, in 1/1024
@@ -128,21 +128,21 @@ TUNABLE(LmpNotImproving, 127, 32, 1024, 40)
 
 // Futility pruning
 TUNABLE(FpLmrDepth, 7, 3, 10, 0.5)
-TUNABLE(FpBase, 69, 30, 200, 8)
-TUNABLE(FpDepthMargin, 113, 60, 200, 7)
+TUNABLE(FpBase, 125, 55, 364, 14.5)
+TUNABLE(FpDepthMargin, 205, 109, 364, 12.7)
 
 // Captures futility pruning
 TUNABLE(CapFpDepth, 10, 4, 12, 0.5)
-TUNABLE(CapFpMargin, 88, 50, 200, 8)
+TUNABLE(CapFpMargin, 160, 91, 364, 14.5)
 
 // SEE Pruning
 TUNABLE(SeeDepth, 11, 4, 12, 0.5)
-TUNABLE(SeeTacticalMargin, 100, 40, 200, 8)
-TUNABLE(SeeQuietMargin, 50, 20, 120, 5)
+TUNABLE(SeeTacticalMargin, 182, 73, 364, 14.5)
+TUNABLE(SeeQuietMargin, 91, 36, 218, 9.1)
 
 // Futility pruning history weights, in 1/1024
-TUNABLE(FpHistMult, 28, 0, 64, 2.5)
-TUNABLE(CapFpHistMult, 102, 0, 192, 8)
+TUNABLE(FpHistMult, 51, 0, 116, 4.5)
+TUNABLE(CapFpHistMult, 185, 0, 349, 14.5)
 
 // History pruning
 TUNABLE(HpDepth, 9, 2, 10, 0.5)
@@ -151,7 +151,7 @@ TUNABLE(PrunePawn, 1211, 0, 2048, 100)
 
 // Aspiration window
 TUNABLE(AspDepth, 3, 2, 8, 0.5)
-TUNABLE(AspDelta, 5, 3, 32, 2)
+TUNABLE(AspDelta, 9, 5, 58, 3.6)
 TUNABLE(AspScoreDiv, 69, 40, 300, 10)
 TUNABLE(AspGrowth, 369, 128, 1024, 40)
 
@@ -165,20 +165,20 @@ TUNABLE(CheckExtDepth, 1, 0, 5, 0.5)
 TUNABLE(SeDepth, 6, 3, 10, 0.5)
 TUNABLE(SeTtPvDepth, 1, 0, 3, 0.5)
 TUNABLE(SeTtDepth, 3, 1, 6, 0.5)
-TUNABLE(SeMargin, 1323, 256, 3072, 100)
+TUNABLE(SeMargin, 2405, 465, 5585, 181.8)
 TUNABLE(SeSearchDepth, 478, 256, 768, 30)
 TUNABLE(SeDoubleCorrMult, 344, 0, 768, 30)
 TUNABLE(SeTripleCorrMult, 344, 0, 768, 30)
 TUNABLE(SeDepthIncMax, 11, 8, 18, 0.5)
-TUNABLE(SeDepthIncMargin, 2, -20, 40, 3)
-TUNABLE(SeDoubleMargin, 0, 0, 150, 6)
-TUNABLE(SeTripleMargin, 53, 10, 150, 6)
+TUNABLE(SeDepthIncMargin, 4, -36, 73, 5.5)
+TUNABLE(SeDoubleMargin, 0, 0, 273, 10.9)
+TUNABLE(SeTripleMargin, 96, 18, 273, 10.9)
 TUNABLE(SeNegTt, 1, -2, 2, 0.5)
 TUNABLE(SeNegCut, 2, -2, 2, 0.5)
 
 // Quiescence search
-TUNABLE(QsFpMargin, 104, 30, 200, 8)
-TUNABLE(QsSeeMargin, 11, -50, 100, 6)
+TUNABLE(QsFpMargin, 189, 55, 364, 14.5)
+TUNABLE(QsSeeMargin, 20, -91, 182, 10.9)
 
 // Correction history weights, in 1/1024
 TUNABLE(CorrPawn, 1808, 256, 2048, 80)
@@ -193,7 +193,7 @@ TUNABLE(CorrContPly5, 1111, 0, 2560, 80)
 // Correction history update
 TUNABLE(CorrUpdateBase, 0, 0, 4, 0.5)
 TUNABLE(CorrUpdateMax, 11, 8, 32, 1.5)
-TUNABLE(CorrLimit, 42, 16, 64, 3)
+TUNABLE(CorrLimit, 76, 29, 116, 5.5)
 
 // Late move reduction (LMR)
 TUNABLE(LmrQuietBase, 1051, 250, 1250, 50)
@@ -207,8 +207,8 @@ TUNABLE(LmrTtTactical, 1317, 0, 2560, 120)
 TUNABLE(LmrCutNode, 2305, 512, 4096, 180)
 TUNABLE(LmrNotImproving, 1196, 0, 2560, 120)
 TUNABLE(LmrChildCutoffs, 1717, 0, 2560, 120)
-TUNABLE(LmrDeeperMargin, 41, 10, 150, 6)
-TUNABLE(LmrShallowerMargin, 13, 0, 50, 3)
+TUNABLE(LmrDeeperMargin, 75, 18, 273, 10.9)
+TUNABLE(LmrShallowerMargin, 24, 0, 91, 5.5)
 
 // LMR history weights, in 1/1024
 TUNABLE(LmrQuietHist, 155, 64, 1024, 24)
@@ -226,8 +226,8 @@ TUNABLE(TmStabSlope, 57, 20, 120, 6)
 TUNABLE(TmInstab, 445, 0, 3000, 150)
 TUNABLE(TmEffortBase, 1340, 1100, 2000, 50)
 TUNABLE(TmEffortMul, 1326, 900, 1800, 50)
-TUNABLE(TmFallPrev, 10, 0, 50, 3)
-TUNABLE(TmFallIter, 10, 0, 50, 3)
+TUNABLE(TmFallPrev, 11, 0, 55, 3.3)
+TUNABLE(TmFallIter, 11, 0, 55, 3.3)
 TUNABLE(TmFallMin, 640, 300, 1000, 40)
 TUNABLE(TmFallMax, 1920, 1000, 2500, 80)
 
