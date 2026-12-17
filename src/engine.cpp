@@ -251,7 +251,7 @@ void SearchThread::idSearch() {
                     //std::cout << "  Fail High: a=" << alpha << " b=" << beta << " score=" << score << std::endl;
                     beta = std::min(score + delta, SCORE_INFINITE);
                     //searchDepth = std::max(std::max(1, depth - 4), searchDepth - 1);
-                    searchDepth = std::max(1, searchDepth - (std::abs(score) < 1818));
+                    searchDepth = std::max(1, searchDepth - (searchDepth > depth - 3));
                 } else {
                     break;
                 }
