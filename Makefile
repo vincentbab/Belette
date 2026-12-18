@@ -51,7 +51,7 @@ PGO_DATA := belette.profdata
 PGO_MERGE := llvm-profdata merge -output=$(PGO_DATA) *.profraw
 PGO_USE := -fprofile-instr-use=$(PGO_DATA)
 
-CPPFLAGS := -Wall -std=c++20 -fno-rtti $(ARCH_FLAGS) -D_CRT_SECURE_NO_WARNINGS
+CPPFLAGS := -Wall -std=c++23 -fno-rtti -fconstexpr-steps=10000000 $(ARCH_FLAGS) -D_CRT_SECURE_NO_WARNINGS
 CPPFLAGS += -DEVALFILE=\"$(abspath $(EVALFILE))\"
 ifeq ($(TUNE),1)
 	CPPFLAGS += -DTUNE
@@ -59,7 +59,7 @@ endif
 CPPFLAGS_DEBUG := $(CPPFLAGS) -g -O0 -DDEBUG
 CPPFLAGS_RELEASE := $(CPPFLAGS) -O3 -funroll-loops -finline -fomit-frame-pointer -flto -DNDEBUG
 
-LDFLAGS := -Wall -std=c++20 -fno-rtti $(ARCH_FLAGS) $(LD_FLAGS) -static
+LDFLAGS := -Wall -std=c++23 -fno-rtti $(ARCH_FLAGS) $(LD_FLAGS) -static
 LDFLAGS_DEBUG := $(LDFLAGS)
 LDFLAGS_RELEASE := $(LDFLAGS) -flto -static
 

@@ -10,8 +10,9 @@ static inline Score clampEval(int score) {
 
 template<Side Me>
 Score evaluate(const Position &pos, NNUE::AccumulatorStack &accumulators) {
-    Score score = accumulators.evaluate(Me, NNUE::outputBucket(popcount(pos.getPiecesBB())));
-    assert(accumulators.current() == NNUE::computeAccumulator(pos));
+    assert(pos.getSideToMove() == Me);
+    Score score = accumulators.evaluate(pos);
+    assert(score == NNUE::evaluate(pos));
     return clampEval(score);
 }
 
@@ -19,7 +20,7 @@ template Score evaluate<WHITE>(const Position &pos, NNUE::AccumulatorStack &accu
 template Score evaluate<BLACK>(const Position &pos, NNUE::AccumulatorStack &accumulators);
 
 Score evaluate(const Position &pos) {
-    return clampEval(NNUE::evaluate(NNUE::computeAccumulator(pos), pos.getSideToMove(), NNUE::outputBucket(popcount(pos.getPiecesBB()))));
+    return clampEval(NNUE::evaluate(pos));
 }
 
 } /* namespace Belette */
