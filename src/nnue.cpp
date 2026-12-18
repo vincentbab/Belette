@@ -226,7 +226,8 @@ static inline int screluDot(const int16_t *acc, const int16_t *weights) {
 constexpr int VECF_SIZE = sizeof(VecF) / sizeof(float);
 constexpr int L2_FVECS = L2_SIZE / VECF_SIZE;
 constexpr int L3_FVECS = L3_SIZE / VECF_SIZE;
-static_assert(L2_SIZE % VECF_SIZE == 0 && L3_SIZE % VECF_SIZE == 0 && L2_SIZE % 2 == 0);
+constexpr int OUT_SUMS = 16 / VECF_SIZE;
+static_assert(L2_SIZE % VECF_SIZE == 0 && L3_SIZE % 16 == 0 && L2_SIZE % 2 == 0);
 
 static inline float propagateFloat(const int32_t *l2Out, int bucket) {
     const VecF zero = vecfZero();
@@ -254,33 +255,50 @@ static inline float propagateFloat(const int32_t *l2Out, int bucket) {
         }
     }
 
-    VecF sum = zero;
+    VecF sums[OUT_SUMS];
+    for (int s = 0; s < OUT_SUMS; s++) sums[s] = zero;
+
     for (int v = 0; v < L3_FVECS; v++) {
         const VecF l3 = vecfClamp(vecfAdd(even[v], odd[v]), zero, one);
-        sum = vecfFma(l3, vecfLoad(&network.outWeights[bucket][v * VECF_SIZE]), sum);
+        sums[v % OUT_SUMS] = vecfFma(l3, vecfLoad(&network.outWeights[bucket][v * VECF_SIZE]), sums[v % OUT_SUMS]);
     }
+
+    VecF sum = sums[0];
+    for (int s = 1; s < OUT_SUMS; s++) sum = vecfAdd(sum, sums[s]);
 
     return vecfHsum(sum) + network.outBias[bucket];
 }
 #else
 static inline float propagateFloat(const int32_t *l2Out, int bucket) {
+    constexpr int OUT_LANES = 16;
+    static_assert(L3_SIZE % OUT_LANES == 0 && L2_SIZE % 2 == 0);
+
     float l2[L2_SIZE];
     for (int o = 0; o < L2_SIZE; o++)
-        l2[o] = std::clamp(float(l2Out[o]) * L2_SCALE + network.l2Biases[bucket][o], 0.0f, 1.0f);
+        l2[o] = std::clamp(std::fma(float(l2Out[o]), L2_SCALE, network.l2Biases[bucket][o]), 0.0f, 1.0f);
 
-    float l3[L3_SIZE];
-    for (int o = 0; o < L3_SIZE; o++)
-        l3[o] = network.l3Biases[bucket][o];
+    float even[L3_SIZE], odd[L3_SIZE];
+    for (int o = 0; o < L3_SIZE; o++) {
+        even[o] = network.l3Biases[bucket][o];
+        odd[o] = 0.0f;
+    }
 
-    for (int i = 0; i < L2_SIZE; i++)
-        for (int o = 0; o < L3_SIZE; o++)
-            l3[o] += l2[i] * network.l3Weights[bucket][i][o];
+    for (int i = 0; i < L2_SIZE; i += 2)
+        for (int o = 0; o < L3_SIZE; o++) {
+            even[o] = std::fma(l2[i], network.l3Weights[bucket][i][o], even[o]);
+            odd[o] = std::fma(l2[i + 1], network.l3Weights[bucket][i + 1][o], odd[o]);
+        }
 
-    float out = network.outBias[bucket];
-    for (int i = 0; i < L3_SIZE; i++)
-        out += std::clamp(l3[i], 0.0f, 1.0f) * network.outWeights[bucket][i];
+    float sums[OUT_LANES] = {};
+    for (int i = 0; i < L3_SIZE; i += OUT_LANES)
+        for (int j = 0; j < OUT_LANES; j++)
+            sums[j] = std::fma(std::clamp(even[i + j] + odd[i + j], 0.0f, 1.0f), network.outWeights[bucket][i + j], sums[j]);
 
-    return out;
+    for (int stride = OUT_LANES / 2; stride > 0; stride /= 2)
+        for (int j = 0; j < stride; j++)
+            sums[j] += sums[j + stride];
+
+    return sums[0] + network.outBias[bucket];
 }
 #endif
 
