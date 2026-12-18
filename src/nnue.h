@@ -33,7 +33,7 @@ struct Network {
     alignas(64) int16_t l1Biases[L1_SIZE];
     alignas(64) int8_t l2Weights[OUTPUT_BUCKETS][L2_CHUNKS][L2_SIZE][L2_CHUNK];
     alignas(64) float l2Biases[OUTPUT_BUCKETS][L2_SIZE];
-    alignas(64) float l3Weights[OUTPUT_BUCKETS][L2_SIZE][L3_SIZE];
+    alignas(64) float l3Weights[OUTPUT_BUCKETS][2 * L2_SIZE][L3_SIZE];
     alignas(64) float l3Biases[OUTPUT_BUCKETS][L3_SIZE];
     alignas(64) float outWeights[OUTPUT_BUCKETS][L3_SIZE];
     float outBias[OUTPUT_BUCKETS];

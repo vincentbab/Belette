@@ -15,7 +15,7 @@ INCBIN(Network, EVALFILE);
 namespace Belette::NNUE {
 
 constexpr size_t NETWORK_SIZE = sizeof(int16_t) * (INPUT_SIZE * L1_SIZE + L1_SIZE)
-                              + sizeof(float) * OUTPUT_BUCKETS * (L2_SIZE * L1_SIZE + L2_SIZE + L3_SIZE * L2_SIZE + L3_SIZE + L3_SIZE + 1);
+                              + sizeof(float) * OUTPUT_BUCKETS * (L2_SIZE * L1_SIZE + L2_SIZE + L3_SIZE * 2 * L2_SIZE + L3_SIZE + L3_SIZE + 1);
 
 constexpr float L2_SCALE = float(1 << PAIRWISE_SHIFT) / float(QA * QA * QB);
 
@@ -69,7 +69,7 @@ void init() {
 
     for (int b = 0; b < OUTPUT_BUCKETS; b++)
         for (int o = 0; o < L3_SIZE; o++)
-            for (int i = 0; i < L2_SIZE; i++)
+            for (int i = 0; i < 2 * L2_SIZE; i++)
                 network.l3Weights[b][i][o] = readFloat(data);
 
     for (int b = 0; b < OUTPUT_BUCKETS; b++)
@@ -234,10 +234,12 @@ static inline float propagateFloat(const int32_t *l2Out, int bucket) {
     const VecF one = vecfSet(1.0f);
     const VecF scale = vecfSet(L2_SCALE);
 
-    alignas(64) float l2[L2_SIZE];
+    alignas(64) float l2[2 * L2_SIZE];
     for (int v = 0; v < L2_FVECS; v++) {
         const VecF x = vecfFromInt(vecLoad8(&l2Out[v * VECF_SIZE]));
-        vecfStore(&l2[v * VECF_SIZE], vecfClamp(vecfFma(x, scale, vecfLoad(&network.l2Biases[bucket][v * VECF_SIZE])), zero, one));
+        const VecF c = vecfClamp(vecfFma(x, scale, vecfLoad(&network.l2Biases[bucket][v * VECF_SIZE])), zero, one);
+        vecfStore(&l2[v * VECF_SIZE], c);
+        vecfStore(&l2[L2_SIZE + v * VECF_SIZE], vecfMul(c, c));
     }
 
     VecF even[L3_FVECS], odd[L3_FVECS];
@@ -246,7 +248,7 @@ static inline float propagateFloat(const int32_t *l2Out, int bucket) {
         odd[v] = zero;
     }
 
-    for (int i = 0; i < L2_SIZE; i += 2) {
+    for (int i = 0; i < 2 * L2_SIZE; i += 2) {
         const VecF a = vecfSet(l2[i]);
         const VecF b = vecfSet(l2[i + 1]);
         for (int v = 0; v < L3_FVECS; v++) {
@@ -273,9 +275,11 @@ static inline float propagateFloat(const int32_t *l2Out, int bucket) {
     constexpr int OUT_LANES = 16;
     static_assert(L3_SIZE % OUT_LANES == 0 && L2_SIZE % 2 == 0);
 
-    float l2[L2_SIZE];
-    for (int o = 0; o < L2_SIZE; o++)
+    float l2[2 * L2_SIZE];
+    for (int o = 0; o < L2_SIZE; o++) {
         l2[o] = std::clamp(std::fma(float(l2Out[o]), L2_SCALE, network.l2Biases[bucket][o]), 0.0f, 1.0f);
+        l2[L2_SIZE + o] = l2[o] * l2[o];
+    }
 
     float even[L3_SIZE], odd[L3_SIZE];
     for (int o = 0; o < L3_SIZE; o++) {
@@ -283,7 +287,7 @@ static inline float propagateFloat(const int32_t *l2Out, int bucket) {
         odd[o] = 0.0f;
     }
 
-    for (int i = 0; i < L2_SIZE; i += 2)
+    for (int i = 0; i < 2 * L2_SIZE; i += 2)
         for (int o = 0; o < L3_SIZE; o++) {
             even[o] = std::fma(l2[i], network.l3Weights[bucket][i][o], even[o]);
             odd[o] = std::fma(l2[i + 1], network.l3Weights[bucket][i + 1][o], odd[o]);
