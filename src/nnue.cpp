@@ -21,12 +21,13 @@ constexpr auto Architecture() {
 
     auto l0 = Affine(768, 1024, Weights<i16>(255, Clip(1.98)), Biases<i16>(255, Clip(1.98)));
     auto l1 = Affine(1024, 8 * 16, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<f32>(), Dequantize());
-    auto l2 = Affine(16, 8 * 32, Weights<f32>().RowMajor(), Biases<f32>());
+    auto l2 = Affine(32, 8 * 32, Weights<f32>().RowMajor(), Biases<f32>());
     auto l3 = Affine(32, 8, Weights<f32>().RowMajor(), Biases<f32>());
 
     auto ft = [&](const auto &x) { return Pairwise(ClippedReLU(l0(x))) >> 9; };
 
-    auto h1 = ClippedReLU(Select<Stack>(l1(Concat(ft(stm), ft(ntm)))));
+    auto y1 = Select<Stack>(l1(Concat(ft(stm), ft(ntm))));
+    auto h1 = Concat(ClippedReLU(y1), Min(MantaRay::Square(y1), 1));
     auto h2 = ClippedReLU(Select<Stack>(l2(h1)));
 
     return Output(Select<Stack>(l3(h2)), 400);
