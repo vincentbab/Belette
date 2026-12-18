@@ -50,13 +50,13 @@ public:
 
     // Simple
     MovePicker(const Position &pos_, Move ttMove_ = MOVE_NONE, const MoveHistory* moveHistory_ = nullptr)
-    : pos(&pos_),  moveHistory(moveHistory_), ttMove(ttMove_), refutations{}, contHist(nullptr)
+    : pos(&pos_),  moveHistory(moveHistory_), ttMove(ttMove_), tacticalKiller(MOVE_NONE), refutations{}, contHist(nullptr)
     { }
 
     // Quiescence
     MovePicker(const Position &pos_, Move ttMove_, const MoveHistory* moveHistory_,
                const PieceToHistory* const* contHist_)
-    : pos(&pos_), moveHistory(moveHistory_), ttMove(ttMove_), refutations{}, contHist(contHist_)
+    : pos(&pos_), moveHistory(moveHistory_), ttMove(ttMove_), tacticalKiller(MOVE_NONE), refutations{}, contHist(contHist_)
     {
         assert(contHist != nullptr);
     }
@@ -64,7 +64,7 @@ public:
     // Main
     MovePicker(const Position &pos_, Move ttMove_, const MoveHistory* moveHistory_, int ply_,
                const PieceToHistory* const* contHist_)
-    : pos(&pos_), moveHistory(moveHistory_), ttMove(ttMove_),
+    : pos(&pos_), moveHistory(moveHistory_), ttMove(ttMove_), tacticalKiller(moveHistory->getTacticalKiller(ply_)),
       refutations{moveHistory->getKiller<0>(ply_), moveHistory->getKiller<1>(ply_), moveHistory->getCounter(pos_)},
       contHist(contHist_)
     {
@@ -87,6 +87,7 @@ private:
     const Position* const pos;
     const MoveHistory* const moveHistory;
     Move ttMove;
+    Move tacticalKiller;
     Move refutations[3];
     const PieceToHistory* const* contHist;
 
@@ -135,9 +136,15 @@ bool MovePicker::enumerate(const Handler &handler) {
         return true;
     }
 
+    // Tactical killer
+    if (Type == MAIN && tacticalKiller != ttMove && pos->isTactical<Frc>(tacticalKiller) && pos->isLegal<Me, Frc>(tacticalKiller)) {
+        tt.prefetch(pos->getHashAfter(tacticalKiller));
+        CALL_HANDLER(tacticalKiller, skipQuiets);
+    }
+
     // Tacticals
     enumerateLegalMoves<Me, TACTICAL_MOVES, Frc>(*pos, [&](Move m) {
-        if (m == ttMove) return true; // continue;
+        if (m == ttMove || m == tacticalKiller) return true; // continue;
         
         if (moves.size() < 16)
             tt.prefetch(pos->getHashAfter(m));

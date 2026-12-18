@@ -37,13 +37,14 @@ using CaptureHistory = std::array<std::array<std::array<std::array<std::array<Mo
 
 class MoveHistory {
 public:
-    MoveHistory(): counterMoves{}, killerMoves{}, history(std::make_unique<ButterflyHistory>()), captureHistory(std::make_unique<CaptureHistory>()),
+    MoveHistory(): counterMoves{}, killerMoves{}, tacticalKillers{}, history(std::make_unique<ButterflyHistory>()), captureHistory(std::make_unique<CaptureHistory>()),
         continuationHistory(std::make_unique<ContinuationHistory>()),
         pawnHistory(std::make_unique<PawnHistory>()) { }
 
     inline void clear() {
         std::memset(counterMoves, 0, sizeof(counterMoves));
         std::memset(killerMoves, 0, sizeof(killerMoves));
+        std::memset(tacticalKillers, 0, sizeof(tacticalKillers));
         std::memset(history.get(), 0, sizeof(ButterflyHistory));
         std::memset(captureHistory.get(), 0, sizeof(CaptureHistory));
         std::memset(continuationHistory.get(), 0, sizeof(ContinuationHistory));
@@ -52,17 +53,24 @@ public:
 
     inline void clearAllKillers() {
         std::memset(killerMoves, 0, sizeof(killerMoves));
+        std::memset(tacticalKillers, 0, sizeof(tacticalKillers));
     }
 
     inline void clearKillers(int ply) {
         assert(ply >= 0 && ply < MAX_PLY + 1);
         killerMoves[ply][0] = killerMoves[ply][1] = MOVE_NONE;
+        tacticalKillers[ply] = MOVE_NONE;
     }
 
     template<int K> inline Move getKiller(int ply) const {
         assert(ply >= 0 && ply < MAX_PLY);
         static_assert(K == 0 || K == 1);
         return killerMoves[ply][K];
+    }
+
+    inline Move getTacticalKiller(int ply) const {
+        assert(ply >= 0 && ply < MAX_PLY);
+        return tacticalKillers[ply];
     }
 
     inline Move getCounter(const Position& pos) const {
@@ -149,6 +157,8 @@ public:
                 updateQuiet<Me>(pos, m, -mainMalus, -contMalus, -pawnMalus, contHist);
             }
         } else {
+            if (moveType(bestMove) != PROMOTION || movePromotionType(bestMove) == QUEEN)
+                tacticalKillers[ply] = bestMove;
             updateCapture(pos, bestMove, historyValue(depth, BonusCaptMult, BonusCaptBase, BonusCaptMax));
         }
 
@@ -159,6 +169,7 @@ public:
 private:
     Move counterMoves[NB_PIECE][NB_SQUARE];
     Move killerMoves[MAX_PLY+1][2];
+    Move tacticalKillers[MAX_PLY+1];
     std::unique_ptr<ButterflyHistory> history;
     std::unique_ptr<CaptureHistory> captureHistory;
     std::unique_ptr<ContinuationHistory> continuationHistory;
