@@ -1,7 +1,11 @@
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 #include "incbin.h"
 #include "nnue.h"
 #include "position.h"
@@ -10,9 +14,29 @@ INCBIN(Network, EVALFILE);
 
 namespace Belette::NNUE {
 
-constexpr size_t NETWORK_SIZE = sizeof(int16_t) * (INPUT_SIZE * HIDDEN_SIZE + HIDDEN_SIZE + OUTPUT_BUCKETS * 2 * HIDDEN_SIZE + OUTPUT_BUCKETS);
+constexpr size_t NETWORK_SIZE = sizeof(int16_t) * (INPUT_SIZE * L1_SIZE + L1_SIZE)
+                              + sizeof(float) * OUTPUT_BUCKETS * (L2_SIZE * L1_SIZE + L2_SIZE + L3_SIZE * L2_SIZE + L3_SIZE + L3_SIZE + 1);
+
+constexpr float L2_SCALE = float(1 << PAIRWISE_SHIFT) / float(QA * QA * QB);
 
 Network network;
+
+static int packedNeuron(int p) {
+#if defined(USE_SIMD)
+    constexpr int BLOCK = 2 * VEC_SIZE;
+    const int q = p % BLOCK;
+    return p - q + (q / 8) % 2 * VEC_SIZE + (q / 16) * 8 + q % 8;
+#else
+    return p;
+#endif
+}
+
+static float readFloat(const unsigned char *&data) {
+    float f;
+    std::memcpy(&f, data, sizeof(f));
+    data += sizeof(f);
+    return f;
+}
 
 void init() {
     if (gNetworkSize < NETWORK_SIZE) {
@@ -22,13 +46,42 @@ void init() {
 
     const unsigned char *data = gNetworkData;
 
-    std::memcpy(network.ftWeights, data, sizeof(network.ftWeights));
-    data += sizeof(network.ftWeights);
-    std::memcpy(network.ftBiases, data, sizeof(network.ftBiases));
-    data += sizeof(network.ftBiases);
-    std::memcpy(network.outWeights, data, sizeof(network.outWeights));
-    data += sizeof(network.outWeights);
-    std::memcpy(network.outBias, data, sizeof(network.outBias));
+    std::memcpy(network.l1Weights, data, sizeof(network.l1Weights));
+    data += sizeof(network.l1Weights);
+    std::memcpy(network.l1Biases, data, sizeof(network.l1Biases));
+    data += sizeof(network.l1Biases);
+
+    std::vector<float> l2(OUTPUT_BUCKETS * L2_SIZE * L1_SIZE);
+    for (float &w : l2)
+        w = readFloat(data);
+
+    for (int b = 0; b < OUTPUT_BUCKETS; b++)
+        for (int c = 0; c < L2_CHUNKS; c++)
+            for (int o = 0; o < L2_SIZE; o++)
+                for (int k = 0; k < L2_CHUNK; k++) {
+                    const float w = l2[(b * L2_SIZE + o) * L1_SIZE + packedNeuron(c * L2_CHUNK + k)];
+                    network.l2Weights[b][c][o][k] = int8_t(std::clamp<float>(std::round(w * QB), -128, 127));
+                }
+
+    for (int b = 0; b < OUTPUT_BUCKETS; b++)
+        for (int o = 0; o < L2_SIZE; o++)
+            network.l2Biases[b][o] = readFloat(data);
+
+    for (int b = 0; b < OUTPUT_BUCKETS; b++)
+        for (int o = 0; o < L3_SIZE; o++)
+            for (int i = 0; i < L2_SIZE; i++)
+                network.l3Weights[b][i][o] = readFloat(data);
+
+    for (int b = 0; b < OUTPUT_BUCKETS; b++)
+        for (int o = 0; o < L3_SIZE; o++)
+            network.l3Biases[b][o] = readFloat(data);
+
+    for (int b = 0; b < OUTPUT_BUCKETS; b++)
+        for (int i = 0; i < L3_SIZE; i++)
+            network.outWeights[b][i] = readFloat(data);
+
+    for (int b = 0; b < OUTPUT_BUCKETS; b++)
+        network.outBias[b] = readFloat(data);
 }
 
 Accumulator computeAccumulator(const Position &pos) {
@@ -47,14 +100,109 @@ Accumulator computeAccumulator(const Position &pos) {
 }
 
 #if defined(USE_SIMD)
-constexpr int NB_SUMS = 4;
-static_assert(HIDDEN_SIZE % (NB_SUMS * VEC_SIZE) == 0);
+constexpr int CHUNKS_PER_VEC = sizeof(Vec) / L2_CHUNK;
+constexpr int L2_VECS = L2_SIZE * L2_CHUNK / sizeof(Vec);
+static_assert((L1_SIZE / 2) % (2 * VEC_SIZE) == 0);
+static_assert(L2_SIZE * L2_CHUNK % sizeof(Vec) == 0);
 
+static inline Vec pairwiseVec(const int16_t *acc, int i) {
+    const Vec zero = vecZero();
+    const Vec qa = vecSet16(QA);
+    const Vec a = vecMin16(vecMax16(vecLoad(&acc[i]), zero), qa);
+    const Vec b = vecMin16(vecMax16(vecLoad(&acc[i + L1_SIZE / 2]), zero), qa);
+    return vecMulhi16(vecSlli16<16 - PAIRWISE_SHIFT>(a), b);
+}
+
+static inline void pairwise(const int16_t *acc, uint8_t *out) {
+    for (int i = 0; i < L1_SIZE / 2; i += 2 * VEC_SIZE)
+        vecStore8(&out[i], vecPackus16(pairwiseVec(acc, i), pairwiseVec(acc, i + VEC_SIZE)));
+}
+
+static const auto NNZ_TABLE = [] {
+    std::array<std::array<uint16_t, 8>, 256> table{};
+    for (int m = 0; m < 256; m++)
+        for (int bit = 0, k = 0; bit < 8; bit++)
+            if (m & (1 << bit)) table[m][k++] = uint16_t(bit);
+    return table;
+}();
+
+static inline int findNnz(const uint8_t *input, uint16_t *nnz) {
+    int count = 0;
+    Vec128 base = vec128Zero();
+    const Vec128 step = vec128Set16(8);
+
+    for (int i = 0; i < L1_SIZE; i += sizeof(Vec)) {
+        unsigned mask = vecNonZero32(vecLoad8(&input[i]));
+        for (int j = 0; j < CHUNKS_PER_VEC / 8; j++) {
+            const unsigned m = mask & 0xFF;
+            vec128StoreU(&nnz[count], vec128Add16(base, vec128LoadU(NNZ_TABLE[m].data())));
+            count += std::popcount(m);
+            base = vec128Add16(base, step);
+            mask >>= 8;
+        }
+    }
+
+    return count;
+}
+
+static inline void l2Sparse(const uint8_t *input, const int8_t *weights, int32_t *out) {
+    alignas(16) uint16_t nnz[L2_CHUNKS + 8];
+    const int count = findNnz(input, nnz);
+
+    Vec sums[2][L2_VECS];
+    for (int s = 0; s < 2; s++)
+        for (int v = 0; v < L2_VECS; v++) sums[s][v] = vecZero();
+
+    auto accumulate = [&](Vec (&sum)[L2_VECS], int c) {
+        int32_t in;
+        std::memcpy(&in, &input[c * L2_CHUNK], sizeof(in));
+        const Vec vin = vecSet32(in);
+        const int8_t *w = &weights[c * L2_SIZE * L2_CHUNK];
+        for (int v = 0; v < L2_VECS; v++)
+            sum[v] = vecDpbusd(sum[v], vin, vecLoad8(&w[v * sizeof(Vec)]));
+    };
+
+    int k = 0;
+    for (; k + 1 < count; k += 2) {
+        accumulate(sums[0], nnz[k]);
+        accumulate(sums[1], nnz[k + 1]);
+    }
+    if (k < count)
+        accumulate(sums[0], nnz[k]);
+
+    for (int v = 0; v < L2_VECS; v++)
+        vecStore8(&out[v * sizeof(Vec) / sizeof(int32_t)], vecAdd32(sums[0][v], sums[1][v]));
+}
+#else
+static inline void pairwise(const int16_t *acc, uint8_t *out) {
+    for (int i = 0; i < L1_SIZE / 2; i++) {
+        const int a = std::clamp<int>(acc[i], 0, QA);
+        const int b = std::clamp<int>(acc[i + L1_SIZE / 2], 0, QA);
+        out[i] = uint8_t((a * b) >> PAIRWISE_SHIFT);
+    }
+}
+
+static inline void l2Sparse(const uint8_t *input, const int8_t *weights, int32_t *out) {
+    for (int o = 0; o < L2_SIZE; o++) out[o] = 0;
+
+    for (int c = 0; c < L2_CHUNKS; c++) {
+        const uint8_t *in = &input[c * L2_CHUNK];
+        if (!(in[0] | in[1] | in[2] | in[3])) continue;
+
+        const int8_t *w = &weights[c * L2_SIZE * L2_CHUNK];
+        for (int o = 0; o < L2_SIZE; o++)
+            for (int k = 0; k < L2_CHUNK; k++)
+                out[o] += int(in[k]) * int(w[o * L2_CHUNK + k]);
+    }
+}
+#endif
+
+/*
 static inline void screluDot(const int16_t *acc, const int16_t *weights, Vec (&sums)[NB_SUMS]) {
     const Vec zero = vecZero();
     const Vec qa = vecSet16(QA);
 
-    for (int i = 0; i < HIDDEN_SIZE; i += NB_SUMS * VEC_SIZE) {
+    for (int i = 0; i < L1_SIZE; i += NB_SUMS * VEC_SIZE) {
         for (int j = 0; j < NB_SUMS; j++) {
             const Vec v = vecMin16(vecMax16(vecLoad(&acc[i + j * VEC_SIZE]), zero), qa);
             const Vec vw = vecMullo16(v, vecLoad(&weights[i + j * VEC_SIZE]));
@@ -63,79 +211,88 @@ static inline void screluDot(const int16_t *acc, const int16_t *weights, Vec (&s
     }
 }
 
-template<int NA, int NS>
-static inline void updateScreluDot(int16_t *dst, const int16_t *src, const int16_t *const *wa, const int16_t *const *ws,
-                                   const int16_t *weights, Vec (&sums)[NB_SUMS]) {
-    const Vec zero = vecZero();
-    const Vec qa = vecSet16(QA);
-
-    for (int i = 0; i < HIDDEN_SIZE; i += NB_SUMS * VEC_SIZE) {
-        for (int j = 0; j < NB_SUMS; j++) {
-            const int o = i + j * VEC_SIZE;
-            Vec a = vecLoad(&src[o]);
-            for (int k = 0; k < NA; k++) a = vecAdd16(a, vecLoad(&wa[k][o]));
-            for (int k = 0; k < NS; k++) a = vecSub16(a, vecLoad(&ws[k][o]));
-            vecStore(&dst[o], a);
-
-            const Vec v = vecMin16(vecMax16(a, zero), qa);
-            const Vec vw = vecMullo16(v, vecLoad(&weights[o]));
-            sums[j] = vecAdd32(sums[j], vecMadd16(vw, v));
-        }
-    }
-}
-
-static inline int output(Vec (&sums)[NB_SUMS], int bucket) {
-    for (int j = 1; j < NB_SUMS; j++) sums[0] = vecAdd32(sums[0], sums[j]);
-
-    int out = vecHsum32(sums[0]) / QA + network.outBias[bucket];
-    return out * EVAL_SCALE / (QA * QB);
-}
-
-int evaluate(const Accumulator &acc, Side stm, int bucket) {
-    Vec sums[NB_SUMS];
-    for (int j = 0; j < NB_SUMS; j++) sums[j] = vecZero();
-
-    const int16_t *weights = network.outWeights[bucket];
-    screluDot(acc.values[stm], weights, sums);
-    screluDot(acc.values[~stm], weights + HIDDEN_SIZE, sums);
-
-    return output(sums, bucket);
-}
-
-template<int NA, int NS>
-static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm, int bucket) {
-    Vec sums[NB_SUMS];
-    for (int j = 0; j < NB_SUMS; j++) sums[j] = vecZero();
-
-    for (Side s : {stm, ~stm}) {
-        const int16_t *wa[NA], *ws[NS];
-        dst.mirror[s] = src.mirror[s];
-        for (int k = 0; k < NA; k++) wa[k] = featureWeights(s, dp.add[k], src.mirror[s]);
-        for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k], src.mirror[s]);
-
-        updateScreluDot<NA, NS>(dst.values[s], src.values[s], wa, ws, network.outWeights[bucket] + (s == stm ? 0 : HIDDEN_SIZE), sums);
-    }
-
-    return output(sums, bucket);
-}
-#else
 static inline int screluDot(const int16_t *acc, const int16_t *weights) {
     int sum = 0;
-    for (int i = 0; i < HIDDEN_SIZE; i++) {
+    for (int i = 0; i < L1_SIZE; i++) {
         const int16_t v = std::clamp<int16_t>(acc[i], 0, QA);
         const int16_t vw = int16_t(v * weights[i]);
         sum += int(vw) * int(v);
     }
     return sum;
 }
+*/
+
+#if defined(USE_SIMD)
+constexpr int VECF_SIZE = sizeof(VecF) / sizeof(float);
+constexpr int L2_FVECS = L2_SIZE / VECF_SIZE;
+constexpr int L3_FVECS = L3_SIZE / VECF_SIZE;
+static_assert(L2_SIZE % VECF_SIZE == 0 && L3_SIZE % VECF_SIZE == 0 && L2_SIZE % 2 == 0);
+
+static inline float propagateFloat(const int32_t *l2Out, int bucket) {
+    const VecF zero = vecfZero();
+    const VecF one = vecfSet(1.0f);
+    const VecF scale = vecfSet(L2_SCALE);
+
+    alignas(64) float l2[L2_SIZE];
+    for (int v = 0; v < L2_FVECS; v++) {
+        const VecF x = vecfFromInt(vecLoad8(&l2Out[v * VECF_SIZE]));
+        vecfStore(&l2[v * VECF_SIZE], vecfClamp(vecfFma(x, scale, vecfLoad(&network.l2Biases[bucket][v * VECF_SIZE])), zero, one));
+    }
+
+    VecF even[L3_FVECS], odd[L3_FVECS];
+    for (int v = 0; v < L3_FVECS; v++) {
+        even[v] = vecfLoad(&network.l3Biases[bucket][v * VECF_SIZE]);
+        odd[v] = zero;
+    }
+
+    for (int i = 0; i < L2_SIZE; i += 2) {
+        const VecF a = vecfSet(l2[i]);
+        const VecF b = vecfSet(l2[i + 1]);
+        for (int v = 0; v < L3_FVECS; v++) {
+            even[v] = vecfFma(a, vecfLoad(&network.l3Weights[bucket][i][v * VECF_SIZE]), even[v]);
+            odd[v] = vecfFma(b, vecfLoad(&network.l3Weights[bucket][i + 1][v * VECF_SIZE]), odd[v]);
+        }
+    }
+
+    VecF sum = zero;
+    for (int v = 0; v < L3_FVECS; v++) {
+        const VecF l3 = vecfClamp(vecfAdd(even[v], odd[v]), zero, one);
+        sum = vecfFma(l3, vecfLoad(&network.outWeights[bucket][v * VECF_SIZE]), sum);
+    }
+
+    return vecfHsum(sum) + network.outBias[bucket];
+}
+#else
+static inline float propagateFloat(const int32_t *l2Out, int bucket) {
+    float l2[L2_SIZE];
+    for (int o = 0; o < L2_SIZE; o++)
+        l2[o] = std::clamp(float(l2Out[o]) * L2_SCALE + network.l2Biases[bucket][o], 0.0f, 1.0f);
+
+    float l3[L3_SIZE];
+    for (int o = 0; o < L3_SIZE; o++)
+        l3[o] = network.l3Biases[bucket][o];
+
+    for (int i = 0; i < L2_SIZE; i++)
+        for (int o = 0; o < L3_SIZE; o++)
+            l3[o] += l2[i] * network.l3Weights[bucket][i][o];
+
+    float out = network.outBias[bucket];
+    for (int i = 0; i < L3_SIZE; i++)
+        out += std::clamp(l3[i], 0.0f, 1.0f) * network.outWeights[bucket][i];
+
+    return out;
+}
+#endif
 
 int evaluate(const Accumulator &acc, Side stm, int bucket) {
-    const int16_t *weights = network.outWeights[bucket];
-    int output = screluDot(acc.values[stm], weights)
-               + screluDot(acc.values[~stm], weights + HIDDEN_SIZE);
+    alignas(64) uint8_t l1Out[L1_SIZE];
+    pairwise(acc.values[stm], l1Out);
+    pairwise(acc.values[~stm], l1Out + L1_SIZE / 2);
 
-    output = output / QA + network.outBias[bucket];
-    return output * EVAL_SCALE / (QA * QB);
+    alignas(64) int32_t l2Out[L2_SIZE];
+    l2Sparse(l1Out, &network.l2Weights[bucket][0][0][0], l2Out);
+
+    return int(propagateFloat(l2Out, bucket) * EVAL_SCALE);
 }
 
 template<int NA, int NS>
@@ -143,7 +300,6 @@ static inline int updateAndEvaluate(Accumulator &dst, const Accumulator &src, co
     dst.updateFrom<NA, NS>(src, dp);
     return evaluate(dst, stm, bucket);
 }
-#endif
 
 int evaluateUpdate(Accumulator &dst, const Accumulator &src, const DirtyPiece &dp, Side stm, int bucket) {
     if (dp.nAdd == 1 && dp.nSub == 1) return updateAndEvaluate<1, 1>(dst, src, dp, stm, bucket);

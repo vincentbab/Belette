@@ -4,77 +4,39 @@
 #include <cassert>
 #include <cstdint>
 #include "chess.h"
-
-#if defined(__AVX512F__) && defined(__AVX512BW__)
-#define USE_AVX512
-#elif defined(__AVX2__)
-#define USE_AVX2
-#endif
-
-#if defined(USE_AVX512) || defined(USE_AVX2)
-#define USE_SIMD
-#include <immintrin.h>
-#endif
+#include "simd.h"
 
 namespace Belette { class Position; }
 
 namespace Belette::NNUE {
 
 constexpr int INPUT_SIZE = 768;
-constexpr int HIDDEN_SIZE = 1024;
+constexpr int L1_SIZE = 1024;
+constexpr int L2_SIZE = 16;
+constexpr int L3_SIZE = 32;
 constexpr int OUTPUT_BUCKETS = 8;
 
 constexpr int QA = 255;
 constexpr int QB = 64;
+constexpr int PAIRWISE_SHIFT = 9;
 constexpr int EVAL_SCALE = 400;
 
-#if defined(USE_AVX512)
-using Vec = __m512i;
-
-inline Vec vecLoad(const int16_t *p) { return _mm512_load_si512(p); }
-inline void vecStore(int16_t *p, Vec v) { _mm512_store_si512(p, v); }
-inline Vec vecZero() { return _mm512_setzero_si512(); }
-inline Vec vecSet16(int16_t x) { return _mm512_set1_epi16(x); }
-inline Vec vecAdd16(Vec a, Vec b) { return _mm512_add_epi16(a, b); }
-inline Vec vecSub16(Vec a, Vec b) { return _mm512_sub_epi16(a, b); }
-inline Vec vecMax16(Vec a, Vec b) { return _mm512_max_epi16(a, b); }
-inline Vec vecMin16(Vec a, Vec b) { return _mm512_min_epi16(a, b); }
-inline Vec vecMullo16(Vec a, Vec b) { return _mm512_mullo_epi16(a, b); }
-inline Vec vecMadd16(Vec a, Vec b) { return _mm512_madd_epi16(a, b); }
-inline Vec vecAdd32(Vec a, Vec b) { return _mm512_add_epi32(a, b); }
-inline int vecHsum32(Vec v) { return _mm512_reduce_add_epi32(v); }
-#elif defined(USE_AVX2)
-using Vec = __m256i;
-
-inline Vec vecLoad(const int16_t *p) { return _mm256_load_si256(reinterpret_cast<const Vec*>(p)); }
-inline void vecStore(int16_t *p, Vec v) { _mm256_store_si256(reinterpret_cast<Vec*>(p), v); }
-inline Vec vecZero() { return _mm256_setzero_si256(); }
-inline Vec vecSet16(int16_t x) { return _mm256_set1_epi16(x); }
-inline Vec vecAdd16(Vec a, Vec b) { return _mm256_add_epi16(a, b); }
-inline Vec vecSub16(Vec a, Vec b) { return _mm256_sub_epi16(a, b); }
-inline Vec vecMax16(Vec a, Vec b) { return _mm256_max_epi16(a, b); }
-inline Vec vecMin16(Vec a, Vec b) { return _mm256_min_epi16(a, b); }
-inline Vec vecMullo16(Vec a, Vec b) { return _mm256_mullo_epi16(a, b); }
-inline Vec vecMadd16(Vec a, Vec b) { return _mm256_madd_epi16(a, b); }
-inline Vec vecAdd32(Vec a, Vec b) { return _mm256_add_epi32(a, b); }
-inline int vecHsum32(Vec v) {
-    __m128i s = _mm_add_epi32(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1));
-    s = _mm_add_epi32(s, _mm_shuffle_epi32(s, _MM_SHUFFLE(1, 0, 3, 2)));
-    s = _mm_add_epi32(s, _mm_shuffle_epi32(s, _MM_SHUFFLE(2, 3, 0, 1)));
-    return _mm_cvtsi128_si32(s);
-}
-#endif
-
 #if defined(USE_SIMD)
-constexpr int VEC_SIZE = sizeof(Vec) / sizeof(int16_t);
-static_assert(HIDDEN_SIZE % VEC_SIZE == 0);
+static_assert((L1_SIZE / 2) % VEC_SIZE == 0);
 #endif
+
+constexpr int L2_CHUNK = 4;
+constexpr int L2_CHUNKS = L1_SIZE / L2_CHUNK;
 
 struct Network {
-    alignas(64) int16_t ftWeights[INPUT_SIZE * HIDDEN_SIZE];
-    alignas(64) int16_t ftBiases[HIDDEN_SIZE];
-    alignas(64) int16_t outWeights[OUTPUT_BUCKETS][2 * HIDDEN_SIZE];
-    int16_t outBias[OUTPUT_BUCKETS];
+    alignas(64) int16_t l1Weights[INPUT_SIZE * L1_SIZE];
+    alignas(64) int16_t l1Biases[L1_SIZE];
+    alignas(64) int8_t l2Weights[OUTPUT_BUCKETS][L2_CHUNKS][L2_SIZE][L2_CHUNK];
+    alignas(64) float l2Biases[OUTPUT_BUCKETS][L2_SIZE];
+    alignas(64) float l3Weights[OUTPUT_BUCKETS][L2_SIZE][L3_SIZE];
+    alignas(64) float l3Biases[OUTPUT_BUCKETS][L3_SIZE];
+    alignas(64) float outWeights[OUTPUT_BUCKETS][L3_SIZE];
+    float outBias[OUTPUT_BUCKETS];
 };
 
 extern Network network;
@@ -110,23 +72,23 @@ struct DirtyPiece {
 };
 
 inline const int16_t *featureWeights(Side perspective, Feature f, bool mirror) {
-    return &network.ftWeights[featureIndex(perspective, f.p, f.sq, mirror) * HIDDEN_SIZE];
+    return &network.l1Weights[featureIndex(perspective, f.p, f.sq, mirror) * L1_SIZE];
 }
 
 struct Accumulator {
-    alignas(64) int16_t values[NB_SIDE][HIDDEN_SIZE];
+    alignas(64) int16_t values[NB_SIDE][L1_SIZE];
     bool mirror[NB_SIDE];
 
     inline void reset() {
         for (Side s : {WHITE, BLACK})
-            for (int i = 0; i < HIDDEN_SIZE; i++)
-                values[s][i] = network.ftBiases[i];
+            for (int i = 0; i < L1_SIZE; i++)
+                values[s][i] = network.l1Biases[i];
     }
 
     inline void add(Piece p, Square sq) {
         for (Side s : {WHITE, BLACK}) {
             const int16_t *w = featureWeights(s, {p, sq}, mirror[s]);
-            for (int i = 0; i < HIDDEN_SIZE; i++)
+            for (int i = 0; i < L1_SIZE; i++)
                 values[s][i] += w[i];
         }
     }
@@ -140,14 +102,14 @@ struct Accumulator {
             for (int k = 0; k < NS; k++) ws[k] = featureWeights(s, dp.sub[k], mirror[s]);
 
 #if defined(USE_SIMD)
-            for (int i = 0; i < HIDDEN_SIZE; i += VEC_SIZE) {
+            for (int i = 0; i < L1_SIZE; i += VEC_SIZE) {
                 Vec v = vecLoad(&src.values[s][i]);
                 for (int k = 0; k < NA; k++) v = vecAdd16(v, vecLoad(&wa[k][i]));
                 for (int k = 0; k < NS; k++) v = vecSub16(v, vecLoad(&ws[k][i]));
                 vecStore(&values[s][i], v);
             }
 #else
-            for (int i = 0; i < HIDDEN_SIZE; i++) {
+            for (int i = 0; i < L1_SIZE; i++) {
                 int16_t v = src.values[s][i];
                 for (int k = 0; k < NA; k++) v += wa[k][i];
                 for (int k = 0; k < NS; k++) v -= ws[k][i];
@@ -165,7 +127,7 @@ struct Accumulator {
 
     inline bool operator==(const Accumulator &other) const {
         for (Side s : {WHITE, BLACK})
-            for (int i = 0; i < HIDDEN_SIZE; i++)
+            for (int i = 0; i < L1_SIZE; i++)
                 if (values[s][i] != other.values[s][i]) return false;
         return true;
     }
