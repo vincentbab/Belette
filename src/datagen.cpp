@@ -135,7 +135,24 @@ static bool generateOpening(DatagenEngine &engine, FastRandGenerator &rng, std::
         if (!playMultiPvMove(engine, rng, params, i))
             return false;
 
-    return pos.hasLegalMoves();
+    if (!pos.hasLegalMoves())
+        return false;
+
+    // Opening balance filter
+    if (params.maxScore > 0) {
+        SearchLimits limits;
+        limits.softNodes = params.scoreNodes;
+        limits.maxNodes = HARD_NODES_FACTOR * limits.softNodes;
+
+        engine.search(limits);
+        engine.waitForSearchFinish();
+
+        const int score = std::abs(engine.bestScore);
+        if (score < params.minScore || score > params.maxScore)
+            return false;
+    }
+
+    return true;
 }
 
 void genfens(int count, uint64_t seed, const std::string &bookFile, const GenfensParams &params) {

@@ -468,6 +468,9 @@ bool Uci::cmdGenfens(std::istringstream& is) {
         else if (token == "multipvStep") is >> params.multiPvStep;
         else if (token == "margin") is >> params.margin;
         else if (token == "nodes") is >> params.nodes;
+        else if (token == "minScore") is >> params.minScore;
+        else if (token == "maxScore") is >> params.maxScore;
+        else if (token == "scoreNodes") is >> params.scoreNodes;
     }
 
     engine.abortSearch();
@@ -497,6 +500,9 @@ bool Uci::cmdSelfgen(std::istringstream& is) {
         else if (token == "multipvStep") is >> params.opening.multiPvStep;
         else if (token == "margin") is >> params.opening.margin;
         else if (token == "openingNodes") is >> params.opening.nodes;
+        else if (token == "minScore") is >> params.opening.minScore;
+        else if (token == "maxScore") is >> params.opening.maxScore;
+        else if (token == "scoreNodes") is >> params.opening.scoreNodes;
         else if (token == "resignMoves") is >> params.resignMoves;
         else if (token == "resignScore") is >> params.resignScore;
         else if (token == "drawMoveNumber") is >> params.drawMoveNumber;

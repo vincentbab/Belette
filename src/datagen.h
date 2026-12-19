@@ -13,6 +13,9 @@ struct GenfensParams {
     double multiPvStep = 0;
     int margin = 50;
     size_t nodes = 5000;
+    int minScore = 0;
+    int maxScore = 0;
+    size_t scoreNodes = 5000;
 };
 
 struct SelfgenParams {
