@@ -1,1 +1,1 @@
-belette-768x1024x16dsx32-v45q
+belette-768x2048x32dsx32-v50q
