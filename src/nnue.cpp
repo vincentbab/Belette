@@ -20,18 +20,15 @@ constexpr auto Architecture() {
     auto [stm, ntm] = Input<KingBuckets<Mirrored({})>>();
 
     auto l0 = Affine(768, 1024, Weights<i16>(255, Clip(1.98)), Biases<i16>(255, Clip(1.98)));
-    auto l1 = Affine(1024, 8 * 16, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<i32>(Ratio(65025, 512)).Stored<f32>(), ShiftRight(6));
-    auto l2 = Affine(32, 8 * 32, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<i32>(Ratio(65025, 512)).Stored<f32>(), ShiftRight(6));
-    auto l3 = Affine(32, 8, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<f32>(), Dequantize());
+    auto l1 = Affine(1024, 8 * 16, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<f32>(), Dequantize());
+    auto l2 = Affine(16, 8 * 32, Weights<f32>().RowMajor(), Biases<f32>());
+    auto l3 = Affine(32, 8, Weights<f32>().RowMajor(), Biases<f32>());
 
     auto ft = [&](const auto &x) { return Pairwise(ClippedReLU(l0(x))) >> 9; };
 
-    constexpr f64 one = 65024.0 / 65025;
-
     auto y1 = Select<Stack>(l1(Concat(ft(stm), ft(ntm))));
-    auto c1 = Clamp(y1, -one, one);
-    auto h1 = Concat(ClippedReLU(y1, 0, one), Divide(MantaRay::Square(c1) << 9, 65025));
-    auto h2 = ClippedReLU(Select<Stack>(l2(h1)), 0, one);
+    auto h1 = ClippedReLU(y1);
+    auto h2 = ClippedReLU(Select<Stack>(l2(h1)));
 
     return Output(Select<Stack>(l3(h2)), 400);
 }
