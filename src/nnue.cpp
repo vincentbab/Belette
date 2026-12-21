@@ -19,10 +19,10 @@ constexpr auto Architecture() {
 
     auto [stm, ntm] = Input<KingBuckets<Mirrored({})>>();
 
-    auto l0 = Affine(768, 1024, Weights<i16>(255, Clip(1.98)), Biases<i16>(255, Clip(1.98)));
-    auto l1 = Affine(1024, 8 * 16, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<i32>(Ratio(65025, 512)).Stored<f32>(), ShiftRight(6));
-    auto l2 = Affine(32, 8 * 32, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<i32>(Ratio(65025, 512)).Stored<f32>(), ShiftRight(6));
-    auto l3 = Affine(32, 8, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<f32>(), Dequantize());
+    auto l0 = Affine(768, 2048, Weights<i16>(255, Clip(1.98)), Biases<i16>(255, Clip(1.98)));
+    auto l1 = Affine(2048, 8 * 32, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<i32>(Ratio(65025, 512)).Stored<f32>(), ShiftRight(6));
+    auto l2 = Affine(64, 8 * 64, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<i32>(Ratio(65025, 512)).Stored<f32>(), ShiftRight(6));
+    auto l3 = Affine(64, 8, Weights<i08>(64, Clip(-128.0 / 64, 127.0 / 64)).RowMajor().Stored<f32>(), Biases<f32>(), Dequantize());
 
     auto ft = [&](const auto &x) { return Pairwise(ClippedReLU(l0(x))) >> 9; };
 
