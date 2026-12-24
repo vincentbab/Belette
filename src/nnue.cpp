@@ -33,7 +33,7 @@ constexpr auto Architecture() {
     auto h1 = Concat(ClippedReLU(y1, 0, one), Divide(MantaRay::Square(c1) << 9, 65025));
     auto h2 = ClippedReLU(Select<Stack>(l2(h1)), 0, one);
 
-    return Output(Select<Stack>(l3(h2)), 400);
+    return Output(Select<Stack>(l3(h2)), 368);
 }
 
 using Network = MantaRay::Network<Architecture>;
